@@ -1,23 +1,42 @@
-// --- CONFIGURAÇÃO E DADOS ---
-const DB_KEY = 'SIP_FINANCE_V3';
-const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const DEFAULT_CATEGORIES = [
-    { name: 'ALIMENTAÇÃO', icon: 'fa-utensils' },
-    { name: 'MORADIA', icon: 'fa-home' },
-    { name: 'TRANSPORTE', icon: 'fa-car' },
-    { name: 'LAZER', icon: 'fa-gamepad' },
-    { name: 'SAÚDE', icon: 'fa-heartbeat' },
-    { name: 'EDUCAÇÃO', icon: 'fa-graduation-cap' },
-    { name: 'COMPRAS', icon: 'fa-shopping-bag' },
-    { name: 'SERVIÇOS', icon: 'fa-tools' },
-    { name: 'VIAGEM', icon: 'fa-plane' }
-];
+// @ts-nocheck
+import {
+    DB_KEY,
+    MONTHS,
+    db,
+    currentUser,
+    startAuthObserver,
+    loginGoogle,
+    logoutGoogle,
+    loadDataCloud,
+    saveData,
+    resetSystem,
+    setModelHooks,
+} from './js/model.js';
 
-// --- FIREBASE SETUP (O NOVO MOTOR) ---
-// Pega as ferramentas que carregamos no HTML
-const { db: firestore, auth, provider, signInWithPopup, signOut, onAuthStateChanged, doc, getDoc, setDoc } = window.SIP_FIREBASE;
+import {
+    setupUI,
+    ensureInitialTemplatesLoaded,
+    ensureViewTemplateLoaded,
+    renderDashboard,
+    renderMonthly,
+    renderTableRows,
+    renderCards,
+    renderGoals,
+    renderCategoryChips,
+    renderSectionChart,
+    updateCategoryChart,
+    showToast,
+    formatBRL,
+    maskCurrency,
+    formatForInput,
+    parseCurrency,
+    updateSortIcons,
+    scrollToAndHighlight,
+    escapeHTML,
+} from './js/view.js';
 
-let currentUser = null; // Guarda quem está logado
+// Permite que o Model acione feedback/cálculos sem importar a View/Controller
+setModelHooks({ showToast, updateCalculations });
 
 // Estado Visual (Filtros e Ordenação)
 let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
@@ -30,29 +49,23 @@ let currentGoalId = null;
 let selectedGoalIcon = 'fa-bullseye';
 let originalDesc = null;
 let selectedCardColor = '#111';
-let sectionCharts = { fixed: null, variable: null };
-
-
-
-// Estrutura Inicial do Banco de Dados
-let db = { months: {}, goals: [], cards: [] };
-MONTHS.forEach(m => { db.months[m] = { fixed: [], variable: [], income: [] }; });
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
 window.onload = function() {
-    const statusText = document.getElementById('login-status');
-    if(statusText) statusText.innerText = "Conectando ao servidor...";
+    // Garante templates básicos (modais + dashboard) antes de qualquer render/login UI
+    ensureInitialTemplatesLoaded().then(() => {
+        const statusText = document.getElementById('login-status');
+        if(statusText) statusText.innerText = "Conectando ao servidor...";
 
-    // Ouve se o usuário entrou ou saiu
-    onAuthStateChanged(auth, async (user) => {
-        const loginScreen = document.getElementById('login-screen'); // Pega o elemento
+        // Ouve se o usuário entrou ou saiu (observer vive no Model; UI continua aqui)
+        startAuthObserver(async (user) => {
+            const loginScreen = document.getElementById('login-screen'); // Pega o elemento
 
-        if (user) {
-            // USUÁRIO LOGADO
-            currentUser = user;
-            if (loginScreen) loginScreen.style.display = 'none'; 
-            console.log("Logado como:", user.email);
+            if (user) {
+                // USUÁRIO LOGADO
+                if (loginScreen) loginScreen.style.display = 'none';
+                console.log("Logado como:", user.email);
 
             // --- NOVO: PREENCHE O EMAIL NA TELA ---
             const sideInfo = document.getElementById('sidebar-user-info');
@@ -71,157 +84,20 @@ window.onload = function() {
                 document.getElementById('mobile-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
             }
 
-            
-            await loadDataCloud(); 
-            setupUI();
-        } else {
-            // USUÁRIO DESLOGADO
-            currentUser = null;
-            
-            // CORREÇÃO: Só tenta mostrar se o elemento existir
-            if (loginScreen) loginScreen.style.display = 'flex'; 
-            
-            const statusText = document.getElementById('login-status');
-            if(statusText) statusText.innerText = "";
-        }
+                await loadDataCloud();
+                setupUI({ viewState, updateCalculations });
+            } else {
+                // USUÁRIO DESLOGADO
+                if (loginScreen) loginScreen.style.display = 'flex';
+
+                const statusText = document.getElementById('login-status');
+                if(statusText) statusText.innerText = "";
+            }
+        });
+    }).catch((e) => {
+        console.error('Erro ao carregar templates iniciais:', e);
     });
 };
-
-function setupUI() {
-    // 1. Detecta Mês Atual
-    const hoje = new Date();
-    const nomeMes = MONTHS[hoje.getMonth()];
-    
-    const select = document.getElementById('month-select');
-    if(select) select.value = nomeMes;
-
-    const labelMenu = document.getElementById('sidebar-month-label');
-    if(labelMenu) {
-        const mesCapitalizado = nomeMes === 'marco' ? 'Março' : nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
-        labelMenu.innerText = `Gestão de ${mesCapitalizado}`;
-    }
-
-    // 2. Verifica qual aba está ativa no HTML e renderiza o conteúdo certo
-    if(document.getElementById('view-dashboard').classList.contains('active')) {
-        renderDashboard();
-    } else if(document.getElementById('view-monthly').classList.contains('active')) {
-        renderMonthly();
-    } else if(document.getElementById('view-cards').classList.contains('active')) {
-        renderCards();
-    } else {
-        renderGoals();
-    }
-}
-
-// --- FUNÇÕES DE AUTH (GOOGLE) ---
-async function loginGoogle() {
-    try {
-        document.getElementById('login-status').innerText = "Abrindo popup do Google...";
-        await signInWithPopup(auth, provider);
-    } catch (error) {
-        alert("Erro no login: " + error.message);
-    }
-}
-
-async function logoutGoogle() {
-    if(confirm("Deseja sair da conta?")) {
-        await signOut(auth);
-        location.reload(); // Recarrega para limpar memória
-    }
-}
-
-// --- GERENCIAMENTO DE DADOS (AGORA NA NUVEM) ---
-
-async function loadDataCloud() {
-    if (!currentUser) return;
-    
-    // Tenta pegar do Firebase
-    const userRef = doc(firestore, "users", currentUser.uid);
-    const docSnap = await getDoc(userRef);
-
-    if (docSnap.exists()) {
-        // CENÁRIO 1: Já tem dados na nuvem -> Baixa e usa
-        console.log("Dados encontrados na nuvem!");
-        db = docSnap.data();
-        // Garante integridade
-        MONTHS.forEach(m => {
-            if(!db.months[m]) db.months[m] = { fixed: [], variable: [], income: [] };
-        });
-    } else {
-        // CENÁRIO 2: Primeira vez na nuvem (Novo Usuário)
-        console.log("Conta nova detectada.");
-        
-        // Verifica se tem dados LOCAIS (do uso antigo)
-        const localData = localStorage.getItem(DB_KEY);
-        
-        if (localData) {
-            // AQUI ESTÁ A CORREÇÃO: Pergunta antes de copiar!
-            const desejaImportar = confirm("Encontramos dados salvos neste dispositivo. Deseja importá-los para sua nova conta?\n\nOK = Sim, importar dados antigos.\nCancelar = Não, começar conta zerada.");
-            
-            if (desejaImportar) {
-                console.log("Migrando dados locais para a nuvem...");
-                try {
-                    const parsed = JSON.parse(localData);
-                    db = { ...db, ...parsed };
-                } catch(e) {}
-            } else {
-                // Se cancelar, zera a memória RAM para não subir sujeira
-                console.log("Iniciando conta limpa.");
-                db = { months: {}, goals: [], cards: [] };
-                MONTHS.forEach(m => { db.months[m] = { fixed: [], variable: [], income: [] }; });
-            }
-        }
-        // Salva o estado inicial na nuvem (seja importado ou zerado)
-        saveData();
-    }
-    updateCalculations();
-}
-
-// Função de Salvar atualizada para o Firebase
-async function saveData() {
-    if (!currentUser) return;
-
-    const userRef = doc(firestore, "users", currentUser.uid);
-    
-    try {
-        await setDoc(userRef, db);
-        showToast();
-        updateCalculations();
-    } catch (e) {
-        console.error("Erro ao salvar na nuvem:", e);
-        alert("Erro ao salvar: Verifique sua internet.");
-    }
-}
-
-function showToast() {
-    const t = document.getElementById('toast');
-    if(t) {
-        t.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
-        t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 2000);
-    }
-}
-
-async function resetSystem() {
-    if(confirm("CUIDADO: Isso apagará TODOS os dados NA NUVEM permanentemente. Continuar?")) {
-        // 1. Zera a memória local
-        db = { months: {}, goals: [], cards: [] }; 
-        MONTHS.forEach(m => { db.months[m] = { fixed: [], variable: [], income: [] }; });
-        
-        // Feedback visual para o usuário não achar que travou
-        const statusToast = document.getElementById('toast');
-        if(statusToast) {
-            statusToast.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Apagando nuvem...';
-            statusToast.classList.add('show');
-        }
-
-        // 2. ESPERA o Firebase confirmar que apagou lá na nuvem
-        await saveData();
-        
-        // 3. Só agora recarrega a página
-        location.reload();
-    }
-}
 
 // --- NAVEGAÇÃO ---
 function switchView(viewId, btn) {
@@ -247,31 +123,40 @@ function switchView(viewId, btn) {
     if(viewId === 'monthly') {
         title.innerHTML = 'GESTÃO DE <span id="header-month-display">...</span>';
         selector.style.display = 'block'; 
-        renderMonthly();
+        ensureViewTemplateLoaded('monthly').then(() => {
+            renderMonthly({ viewState, updateCalculations });
+        });
     } 
     else if (viewId === 'dashboard') {
         title.innerText = "VISÃO GERAL";
         selector.style.display = 'none';
-        renderDashboard();
+        ensureViewTemplateLoaded('dashboard').then(() => {
+            renderDashboard();
+        });
     } 
     else if (viewId === 'cards') { 
         title.innerText = "MEUS CARTÕES";
         selector.style.display = 'block'; 
-        renderCards();
+        ensureViewTemplateLoaded('cards').then(() => {
+            renderCards();
+        });
     }
     else { 
         title.innerText = "METAS & SONHOS";
         selector.style.display = 'none';
-        renderGoals();
+        ensureViewTemplateLoaded('goals').then(() => {
+            renderGoals();
+        });
     }
 }
 
 function handleMonthChange() {
     if(document.getElementById('view-cards').classList.contains('active')) {
-        renderCards();
-    } 
-    else if(document.getElementById('view-monthly').classList.contains('active')) {
-        renderMonthly(); 
+        ensureViewTemplateLoaded('cards').then(() => renderCards());
+        return;
+    }
+    if(document.getElementById('view-monthly').classList.contains('active')) {
+        ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
     }
 }
 
@@ -314,12 +199,12 @@ function handleImport(input) {
 function applyFilter(cat) {
     viewState.filter = cat;
     const m = document.getElementById('month-select').value;
-    renderTableRows(m, 'variable');
+    renderTableRows(m, 'variable', viewState);
 }
 function applyFilterFixed(cat) {
     viewState.filterFixed = cat;
     const m = document.getElementById('month-select').value;
-    renderTableRows(m, 'fixed');
+    renderTableRows(m, 'fixed', viewState);
 }
 
 function applySort(col) {
@@ -331,355 +216,9 @@ function applySort(col) {
     }
     updateSortIcons(col, viewState.sortAsc);
     const m = document.getElementById('month-select').value;
-    renderTableRows(m, 'variable');
+    renderTableRows(m, 'variable', viewState);
 }
 
-function updateSortIcons(activeCol, isAsc) {
-    // 1. Reseta os ícones do cabeçalho da tabela no PC
-    document.querySelectorAll('.sort-icon').forEach(icon => {
-        icon.className = 'fas fa-sort sort-icon';
-        icon.style.opacity = '0.3';
-    });
-    
-    // 2. Atualiza o ícone do cabeçalho da tabela no PC
-    const colMap = { 'date': 0, 'desc': 1, 'cat': 2, 'val': 3 };
-    const ths = document.querySelectorAll('#table-variable th');
-    if(ths[colMap[activeCol]]) {
-        const icon = ths[colMap[activeCol]].querySelector('.sort-icon');
-        if(icon) {
-            icon.className = isAsc ? 'fas fa-sort-up sort-icon' : 'fas fa-sort-down sort-icon';
-            icon.style.opacity = '1';
-            icon.style.color = 'var(--primary)';
-        }
-    }
-
-    // --- NOVO: 3. Atualiza o ícone do botão Mobile que acabamos de criar ---
-    const mobileIcon = document.getElementById('mobile-sort-icon');
-    if (mobileIcon && activeCol === 'date') {
-        // Muda de seta para baixo (mais antigos primeiro) para seta para cima (mais recentes primeiro)
-        mobileIcon.className = isAsc ? 'fas fa-sort-amount-down' : 'fas fa-sort-amount-up';
-        mobileIcon.style.color = 'var(--primary)';
-        mobileIcon.parentElement.style.borderColor = 'var(--primary)';
-    }
-}
-
-// --- RENDERIZADORES ---
-function formatBRL(val) {
-    return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
-function renderDashboard() {
-    let totalInc = 0, totalExpPaid = 0, totalExpCommitted = 0;
-    let labels = [], dInc = [], dExp = [];
-
-    const currentMonthIndex = new Date().getMonth();
-
-    MONTHS.forEach((m, index) => {
-        const d = db.months[m];
-        const inc = d.income.reduce((a,b) => a + Number(b.val), 0);
-        
-        const varTotal = d.variable.reduce((a,b) => a + Number(b.val), 0);
-        
-        // Separa os fixos para o Dashboard
-        const fixedPaid = d.fixed.filter(x => x.paid).reduce((a,b) => a + Number(b.val), 0);
-        const fixedTotal = d.fixed.reduce((a,b) => a + Number(b.val), 0);
-        
-        const expPaid = fixedPaid + varTotal;
-        const expCommitted = fixedTotal + varTotal;
-
-        // Soma até o mês atual para os cards superiores
-        if (index <= currentMonthIndex) {
-            totalInc += inc;
-            totalExpPaid += expPaid;
-            totalExpCommitted += expCommitted;
-        }
-
-        labels.push(m.substr(0,3).toUpperCase());
-        dInc.push(inc);
-        dExp.push(expPaid); // O gráfico de evolução mostra a realidade (gastos pagos)
-    });
-
-    document.getElementById('kpi-total-inc').innerText = formatBRL(totalInc);
-    document.getElementById('kpi-total-exp').innerText = formatBRL(totalExpPaid); 
-    
-    const balanceReal = totalInc - totalExpPaid;
-    const balanceCommitted = totalInc - totalExpCommitted;
-    
-    document.getElementById('kpi-total-balance').innerText = formatBRL(balanceReal);
-    
-    const kpiCommitted = document.getElementById('kpi-committed-balance');
-    if(kpiCommitted) {
-        kpiCommitted.innerText = formatBRL(balanceCommitted);
-        kpiCommitted.style.color = balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
-    }
-    
-    const rate = totalInc > 0 ? (balanceReal / totalInc * 100).toFixed(1) : 0;
-    document.getElementById('kpi-rate').innerHTML = `
-        ${rate}%
-        <div style="font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 5px;">
-            ${formatBRL(balanceReal)}
-        </div>
-    `;
-
-    // --- GRÁFICO MISTO (CASHFLOW + SALDO) ---
-    const chartCanvas = document.getElementById('mainChart');
-    if (chartCanvas) {
-        const ctx = chartCanvas.getContext('2d');
-        if(window.mainChartInst) window.mainChartInst.destroy();
-
-        window.mainChartInst = new Chart(ctx, {
-            type: 'bar', // O tipo base passa a ser barra
-            data: {
-                labels: labels, // Os meses (JAN, FEV, MAR...)
-                datasets: [
-                    {
-                        type: 'line', // A linha dourada do saldo flutuando por cima
-                        label: 'Saldo do Mês',
-                        data: dInc.map((v, i) => v - dExp[i]),
-                        borderColor: '#fbbf24', // Dourado do app
-                        backgroundColor: '#fbbf24',
-                        borderWidth: 2,
-                        tension: 0.4,
-                        pointBackgroundColor: '#0f172a',
-                        order: 0 // Garante que a linha fique na frente das barras
-                    },
-                    {
-                        type: 'bar',
-                        label: 'Receitas',
-                        data: dInc,
-                        backgroundColor: 'rgba(52, 211, 153, 0.8)', // Verde sucesso
-                        borderRadius: 4,
-                        order: 1
-                    },
-                    {
-                        type: 'bar',
-                        label: 'Despesas',
-                        data: dExp,
-                        backgroundColor: 'rgba(248, 113, 113, 0.8)', // Vermelho perigo
-                        borderRadius: 4,
-                        order: 2
-                    }
-                ]
-            },
-            options: {
-                responsive: true, 
-                maintainAspectRatio: false,
-                interaction: {
-                    mode: 'index', // Ao passar o mouse, mostra os 3 valores juntos
-                    intersect: false,
-                },
-                plugins: { 
-                    legend: { 
-                        display: false, 
-                        position: 'top',
-                        labels: { color: '#94a3b8', usePointStyle: true, boxWidth: 8 }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                return ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
-                            }
-                        }
-                    }
-                },
-                scales: { 
-                    y: { 
-                        grid: { color:'rgba(255,255,255,0.05)' },
-                        ticks: { color: '#94a3b8' }
-                    }, 
-                    x: { 
-                        grid: { display:false },
-                        ticks: { color: '#94a3b8' }
-                    } 
-                }
-            }
-        });
-    }
-}
-
-function renderMonthly() {
-    const m = document.getElementById('month-select').value;
-    
-    const nomeExibicao = m === 'marco' ? 'MARÇO' : m.toUpperCase();
-    
-    const header = document.getElementById('header-month-display');
-    if(header) header.innerText = nomeExibicao;
-    const card = document.getElementById('month-name-display');
-    if(card) card.innerText = nomeExibicao;
-    
-    updateCategoryDropdown(m);
-    renderTableRows(m, 'fixed');
-    renderTableRows(m, 'variable');
-    renderTableRows(m, 'income');
-    
-    updateCalculations();
-    renderSectionChart('fixed');
-    renderSectionChart('variable'); 
-}
-
-function updateCategoryDropdown(month) {
-    // --- PARTE 1: VARIÁVEIS ---
-    const listVar = db.months[month].variable;
-    const catsVar = new Set(['all']);
-    
-    listVar.forEach(item => { 
-        if(item.cat) {
-            const catUpper = item.cat.toUpperCase().trim();
-            if(catUpper !== 'RECEITA' && catUpper !== 'SALÁRIO') {
-                catsVar.add(catUpper); 
-            }
-        }
-    });
-    
-    const selectVar = document.getElementById('filter-category');
-    if(selectVar) {
-        const currentSelection = viewState.filter;
-        selectVar.innerHTML = ''; 
-        catsVar.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c; 
-            opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
-            selectVar.appendChild(opt);
-        });
-        selectVar.value = catsVar.has(currentSelection) ? currentSelection : 'all';
-    }
-
-    // --- PARTE 2: FIXAS ---
-    const listFixed = db.months[month].fixed;
-    const catsFixed = new Set(['all']);
-
-    listFixed.forEach(item => { 
-        if(item.cat) catsFixed.add(item.cat.toUpperCase().trim()); 
-    });
-
-    const selectFixed = document.getElementById('filter-category-fixed');
-    if(selectFixed) {
-        const currentFixedSelection = viewState.filterFixed || 'all';
-        selectFixed.innerHTML = ''; 
-        catsFixed.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c; 
-            opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
-            selectFixed.appendChild(opt);
-        });
-        selectFixed.value = catsFixed.has(currentFixedSelection) ? currentFixedSelection : 'all';
-    }
-}
-
-function renderTableRows(month, type) {
-    const originalList = db.months[month][type];
-    let tbody;
-
-    if(type === 'fixed') {
-        tbody = document.getElementById('tbody-fixed');
-        tbody.innerHTML = '';
-        
-        // 1. Cria uma cópia da lista para filtrar
-        let displayList = [...originalList];
-
-        // 2. Aplica o filtro se não for "all"
-        if (viewState.filterFixed && viewState.filterFixed !== 'all') {
-            displayList = displayList.filter(item => (item.cat || '').toUpperCase().trim() === viewState.filterFixed);    
-        }
-
-        const totalFixedFiltered = displayList.reduce((sum, item) => sum + Number(item.val), 0);
-        document.getElementById('total-fixed').innerText = formatBRL(totalFixedFiltered);
-
-        // 3. Renderiza a lista filtrada (displayList em vez de originalList)
-        displayList.forEach((item, idx) => {
-            // ... (MANTENHA O CONTEÚDO ORIGINAL DO SEU HTML AQUI DENTRO) ...
-            // Vou colocar o código padrão aqui para facilitar, mas use o seu se tiver mudado algo:
-            const tr = document.createElement('tr');
-            tr.id = `row-${item.id}`;
-            // Precisamos achar o índice original para o botão de excluir funcionar certo
-            const realIndex = originalList.indexOf(item); 
-
-            tr.innerHTML = `
-                <td>
-                    <div class="status-badge ${item.paid ? 'status-paid' : 'status-pending'}" onclick="toggleStatus('${month}', ${realIndex})">
-                        <i class="fas ${item.paid ? 'fa-check' : 'fa-clock'}"></i> ${item.paid ? 'PAGO' : 'PEND'}
-                    </div>
-                </td>
-                <td>${item.desc}</td>
-                <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${(item.cat || 'GERAL').toUpperCase().trim()}</span></td>
-                <td>${formatBRL(item.val)}</td>
-                <td>
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-    else if(type === 'variable') {
-        tbody = document.getElementById('tbody-variable');
-        tbody.innerHTML = '';
-        
-        let displayList = originalList.map((item, index) => ({ ...item, originalIndex: index }));
-        
-        if (viewState.filter !== 'all') {
-            displayList = displayList.filter(item => (item.cat || '').toUpperCase().trim() === viewState.filter);
-        }
-
-        const totalVarFiltered = displayList.reduce((sum, item) => sum + Number(item.val), 0);
-        document.getElementById('total-variable').innerText = formatBRL(totalVarFiltered);
-        
-        displayList.sort((a, b) => {
-            let valA = a[viewState.sortCol];
-            let valB = b[viewState.sortCol];
-            if (viewState.sortCol === 'val') { valA = Number(valA); valB = Number(valB); } 
-            else { valA = (valA||'').toString().toLowerCase(); valB = (valB||'').toString().toLowerCase(); }
-            
-            if (valA < valB) return viewState.sortAsc ? -1 : 1;
-            if (valA > valB) return viewState.sortAsc ? 1 : -1;
-            return 0;
-        });
-
-        displayList.forEach((item) => {
-            const dateDisplay = item.date ? new Date(item.date).toLocaleDateString('pt-BR', {timeZone:'UTC'}) : '-';
-            const tr = document.createElement('tr');
-            tr.id = `row-${item.id}`;
-            tr.innerHTML = `
-                <td>${dateDisplay}</td>
-                <td>${item.desc}</td>
-                <td><span class="status-badge status-pending" style="background:rgba(251, 191, 36, 0.1); color:var(--primary)">${(item.cat || 'GERAL').toUpperCase().trim()}</span></td>
-                <td>${formatBRL(item.val)}</td>
-                <td>
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-    else { // Income
-        tbody = document.getElementById('tbody-income');
-        tbody.innerHTML = '';
-
-        const totalInc = originalList.reduce((sum, item) => sum + Number(item.val), 0);
-        document.getElementById('total-income').innerText = formatBRL(totalInc);
-
-        originalList.forEach((item, idx) => {
-            const tr = document.createElement('tr');
-            tr.id = `row-${item.id}`;
-            tr.innerHTML = `
-                <td>${item.desc}</td>
-                <td style="color:var(--success)">${formatBRL(item.val)}</td>
-                <td>
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-}
 
 // --- MODAL DE TRANSAÇÕES (Mantido COMPLETO) ---
 function openTransactionModal(type, id = null) {
@@ -911,55 +450,37 @@ function saveTransactionForm() {
 
     saveData();
     if(document.getElementById('view-cards').classList.contains('active')) renderCards();
-    renderMonthly();
+    renderMonthly({ viewState, updateCalculations });
     closeTransactionModal();
 
     // --- NOVO: Chama o scroll depois de fechar o modal ---
     if (targetHighlightId) {
         setTimeout(() => {
-            scrollToAndHighlight(targetHighlightId, type);
+            scrollToAndHighlight(targetHighlightId, type, {
+                ensureSectionOpen: (t) => {
+                    const bodySection = document.getElementById(`body-${t}`);
+                    const iconBtn = document.getElementById(`icon-${t}`);
+                    if (bodySection && !bodySection.classList.contains('open') && iconBtn?.parentElement) {
+                        toggleSectionBody(t, iconBtn.parentElement);
+                    }
+                }
+            });
         }, 300); // 300ms dá tempo do modal sumir e o HTML atualizar na tela
     }
-}
-
-// --- FUNÇÃO AUXILIAR DE SCROLL E ANIMAÇÃO ---
-function scrollToAndHighlight(id, type) {
-    // 1. Garante que a gaveta onde o item está, fique aberta
-    const bodySection = document.getElementById(`body-${type}`);
-    const iconBtn = document.getElementById(`icon-${type}`);
-    
-    if (bodySection && !bodySection.classList.contains('open')) {
-        toggleSectionBody(type, iconBtn.parentElement);
-    }
-
-    // 2. Procura a linha da transação e faz a mágica
-    setTimeout(() => {
-        const row = document.getElementById(`row-${id}`);
-        if (row) {
-            // Rola a tela até o item suavemente, deixando ele bem no meio da visão
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            
-            // Aplica a animação de piscar verde
-            row.classList.add('highlight-new');
-            
-            // Remove a classe depois que a animação termina para não ficar sujo
-            setTimeout(() => row.classList.remove('highlight-new'), 2100);
-        }
-    }, 350); // Espera a gaveta abrir (caso estivesse fechada) antes de descer
 }
 
 function delRow(month, type, idx) {
     if(confirm('Excluir item?')) {
         db.months[month][type].splice(idx, 1);
         saveData();
-        renderMonthly();
+        renderMonthly({ viewState, updateCalculations });
     }
 }
 
 function toggleStatus(month, idx) {
     db.months[month].fixed[idx].paid = !db.months[month].fixed[idx].paid;
     saveData();
-    renderMonthly();
+    renderMonthly({ viewState, updateCalculations });
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
@@ -1028,81 +549,6 @@ function updateCalculations() {
     updateCategoryChart(currentData);
 }
 
-function updateCategoryChart(data) {
-    let cats = {};
-    data.variable.forEach(v => {
-        let c = v.cat || 'Outros';
-        cats[c] = (cats[c] || 0) + Number(v.val);
-    });
-    const ctx = document.getElementById('catChart').getContext('2d');
-    if(window.catChartInst) window.catChartInst.destroy();
-    window.catChartInst = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: Object.keys(cats),
-            datasets: [{
-                data: Object.values(cats),
-                backgroundColor: [
-                '#fbbf24', '#34d399', '#f87171', '#60a5fa', '#a78bfa', // Originais
-                '#fb923c', '#2dd4bf', '#f472b6', '#38bdf8', '#c084fc', // Variações Médias
-                '#a3e635', '#22d3ee', '#e879f9', '#fb7185', '#94a3b8'  // Tons Complementares e Cinza
-                ],                
-                borderColor: '#ffffff',
-                borderWidth: 1.7,
-                hoverOffset: 4
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            cutout: '70%'
-        }
-    });
-}
-
-// --- METAS (Mantido) ---
-function renderGoals() {
-    const container = document.getElementById('goals-container');
-    container.innerHTML = '';
-    if (db.goals.length === 0) {
-        container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 40px; opacity: 0.5;"><i class="fas fa-mountain" style="font-size: 3rem;"></i><p>Sem metas.</p></div>`;
-        return;
-    }
-    db.goals.forEach(g => {
-        const pct = Math.min(100, (g.current / g.target * 100)).toFixed(1);
-        const remaining = g.target - g.current;
-        let suggestionHTML = '';
-        if (g.date && remaining > 0) {
-            const today = new Date();
-            const deadline = new Date(g.date);
-            const months = (deadline.getFullYear() - today.getFullYear()) * 12 + (deadline.getMonth() - today.getMonth());
-            if (months > 0) suggestionHTML = `<div class="suggestion-pill"><i class="fas fa-piggy-bank"></i> Guarde <b>${formatBRL(remaining / months)}</b> /mês</div>`;
-            else suggestionHTML = `<div class="suggestion-pill" style="color:var(--danger); border-color:var(--danger); background:rgba(248,113,113,0.1)">Prazo Vencido!</div>`;
-        } else if (remaining <= 0) suggestionHTML = `<div class="suggestion-pill" style="color:var(--primary); background:rgba(251,191,36,0.1)">Concluído!</div>`;
-        
-        const card = document.createElement('div');
-        card.className = 'goal-card';
-        card.innerHTML = `
-            <div class="card-actions">
-                <button class="btn-icon" onclick="openGoalModal(${g.id})"><i class="fas fa-pencil-alt"></i></button>
-                <button class="btn-icon" style="color:var(--danger)" onclick="deleteGoal(${g.id})"><i class="fas fa-trash"></i></button>
-            </div>
-            <div>
-                <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
-                <div class="goal-info">
-                    <div><div class="goal-name">${g.name}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', {timeZone:'UTC'}) : 'Sem prazo'}</div></div>
-                    <div style="font-weight:bold; color:var(--primary);">${pct}%</div>
-                </div>
-            </div>
-            <div>
-                <div class="progress-bg"><div class="progress-fill" style="width: ${pct}%"></div></div>
-                <div class="goal-stats" style="margin-top: 8px;"><span>${formatBRL(g.current)}</span><span>${formatBRL(g.target)}</span></div>
-            </div>
-            ${suggestionHTML}
-        `;
-        container.appendChild(card);
-    });
-}
 function openGoalModal(id = null) {
     const modal = document.getElementById('goal-modal-overlay');
     document.getElementById('goal-name').value = '';
@@ -1129,7 +575,7 @@ function openGoalModal(id = null) {
                 });
             }
         }
-    } else { document.getElementById('modal-title').innerText = "Nova Meta"; }
+    } else { document.getElementById('modal-title').innerText = "Nova Meta"; }  
     modal.classList.add('open');
 }
 function closeGoalModal() { document.getElementById('goal-modal-overlay').classList.remove('open'); }
@@ -1146,33 +592,6 @@ function saveGoalForm() {
     saveData(); renderGoals(); closeGoalModal();
 }
 function deleteGoal(id) { if(confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if(idx > -1) db.goals.splice(idx, 1); saveData(); renderGoals(); } }
-
-// --- CHIPS ---
-function renderCategoryChips(currentValue = null) {
-    const container = document.getElementById('category-chips-container');
-    const input = document.getElementById('trans-cat');
-    container.innerHTML = '';
-    DEFAULT_CATEGORIES.forEach(cat => {
-        const chip = document.createElement('div');
-        chip.className = 'chip';
-        if (currentValue === cat.name) chip.classList.add('active');
-        chip.innerHTML = `<i class="fas ${cat.icon}"></i> ${cat.name}`;
-        chip.onclick = () => {
-            input.value = cat.name;
-            document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-            chip.classList.add('active');
-        };
-        container.appendChild(chip);
-    });
-    input.onkeyup = function() {
-        const val = this.value;
-        const chips = document.querySelectorAll('.chip');
-        chips.forEach(c => {
-            c.classList.remove('active');
-            if(c.innerText.trim() === val) c.classList.add('active');
-        });
-    };
-}
 
 // --- MENU MOBILE ---
 function toggleMobileMenu() {
@@ -1227,96 +646,6 @@ function deleteCard(id) {
     }
 }
 
-function renderCards() {
-    const container = document.getElementById('cards-container');
-    container.innerHTML = '';
-    
-    // 1. Identificar Mês Atual e Mês Anterior
-    const currentMonthName = document.getElementById('month-select').value;
-    const currentIdx = MONTHS.indexOf(currentMonthName);
-    
-    // Pega o mês anterior (se for Janeiro, pega Dezembro)
-    const prevIdx = (currentIdx - 1 + 12) % 12; 
-    const prevMonthName = MONTHS[prevIdx];
-    
-    if(!db.cards || db.cards.length === 0) {
-        container.innerHTML = '<p style="color:var(--text-muted); grid-column:1/-1; text-align:center; padding: 20px;">Nenhum cartão cadastrado.</p>';
-        return;
-    }
-
-    db.cards.forEach(card => {
-        const closingDay = Number(card.closing) || 31; // Dia do fechamento
-
-        // --- CÁLCULO DA FATURA MENSAL (O Clássico) ---
-        
-        // A) Soma gastos do mês ANTERIOR que foram feitos DEPOIS do fechamento
-        // (Entram na fatura deste mês)
-        const prevMonthTotal = db.months[prevMonthName].variable
-            .filter(item => {
-                if (item.method !== card.id) return false;
-                if (!item.date) return false;
-                const day = parseInt(item.date.split('-')[2]); // Pega o dia da data
-                return day > closingDay;
-            })
-            .reduce((sum, item) => sum + Number(item.val), 0);
-
-        // B) Soma gastos do mês ATUAL que foram feitos ANTES do fechamento
-        const currentMonthTotal = db.months[currentMonthName].variable
-            .filter(item => {
-                if (item.method !== card.id) return false;
-                if (!item.date) return false;
-                const day = parseInt(item.date.split('-')[2]);
-                return day <= closingDay;
-            })
-            .reduce((sum, item) => sum + Number(item.val), 0);
-
-        const invoiceTotal = prevMonthTotal + currentMonthTotal;
-        
-        // Limite Disponível (Simples: Limite - Fatura Atual)
-        // Nota: Se quiser maior precisão no limite global, precisaria somar tudo, 
-        // mas para "Visão Mensal" isso costuma bastar.
-        const available = card.limit - invoiceTotal;
-        const pct = card.limit > 0 ? Math.min(100, (invoiceTotal / card.limit) * 100) : 0;
-        
-        // Cor da barra
-        const progressColor = available < 0 ? 'var(--danger)' : '#fff';
-
-        const cardEl = document.createElement('div');
-        cardEl.className = 'credit-card-widget';
-        cardEl.style.background = `linear-gradient(135deg, ${card.color}, #000)`;
-        
-        cardEl.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:start;">
-                <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${card.name}</div>
-                <div style="display:flex; gap: 8px;">
-                    <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                    <button onclick="deleteCard('${card.id}')" class="btn-card-action" title="Excluir"><i class="fas fa-trash"></i></button>
-                </div>
-            </div>
-            <div style="margin-top:20px;">
-                <div style="font-size:0.8rem; opacity:0.9;">
-                    Fatura de ${currentMonthName === 'marco' ? 'Março' : currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1)}
-                    <br><span style="font-size:0.7rem; opacity:0.7;">(Fecha dia ${closingDay})</span>
-                </div>
-                <div style="font-size:1.5rem; font-weight:bold; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${formatBRL(invoiceTotal)}</div>
-            </div>
-            <div style="margin-top:15px;">
-                <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:5px; opacity: 0.9;">
-                    <span>Fatura: ${pct.toFixed(0)}% do Limite</span>
-                    <span>Disp: ${formatBRL(available)}</span>
-                </div>
-                <div class="progress-bg" style="background: rgba(255,255,255,0.2);">
-                    <div class="progress-fill" style="width:${pct}%; background:${progressColor}; box-shadow: 0 0 10px rgba(255,255,255,0.5);"></div>
-                </div>
-            </div>
-            <div style="margin-top:15px; text-align:right;">
-                <button onclick="payInvoice('${card.id}', ${invoiceTotal})" class="btn-pay-invoice">Pagar Fatura</button>
-            </div>
-        `;
-        container.appendChild(cardEl);
-    });
-}
-
 function payInvoice(cardId, amount) {
     if(amount <= 0) return alert("Fatura zerada!");
     
@@ -1340,7 +669,7 @@ function payInvoice(cardId, amount) {
         });
 
         saveData();
-        renderMonthly(); // Atualiza a tabela de gastos
+        renderMonthly({ viewState, updateCalculations }); // Atualiza a tabela de gastos
         
         // Feedback visual
         alert("Pagamento lançado no fluxo de caixa!");
@@ -1399,110 +728,6 @@ function toggleSectionChart(type, btn) {
         // 2. Desenha o gráfico imediatamente
         renderSectionChart(type);
     }
-}
-
-function renderSectionChart(type) {
-    const chartArea = document.getElementById(`chart-area-${type}`);
-    // Só desenha se a área estiver visível (economiza processamento)
-    if (!chartArea || !chartArea.classList.contains('show')) return;
-
-    const ctx = document.getElementById(`chart-${type}`).getContext('2d');
-    const currentMonth = document.getElementById('month-select').value;
-    
-    // Pega a lista correta (fixa ou variável)
-    const list = db.months[currentMonth][type] || [];
-
-    // Agrupa dados por Categoria
-    const grouped = {};
-    list.forEach(item => {
-        if (!item.cat) return;
-        const catUpper = item.cat.toUpperCase().trim();
-        
-        // Filtra receitas se estiver nas variáveis por engano
-        if (catUpper === 'RECEITA' || catUpper === 'SALÁRIO') return;
-        
-        const cat = catUpper || 'GERAL';
-        // Usa Math.abs para garantir números positivos
-        grouped[cat] = (grouped[cat] || 0) + Math.abs(Number(item.val));
-    });
-
-    const labels = Object.keys(grouped);
-    const dataValues = Object.values(grouped);
-
-    // Destrói gráfico anterior se existir para não "bugar" ao passar o mouse
-    if (sectionCharts[type]) {
-        sectionCharts[type].destroy();
-    }
-
-    // Se não tiver dados, não desenha nada (ou desenha vazio)
-    if (labels.length === 0) return;
-
-    // Paleta de cores
-    const colors = [
-        '#fbbf24', '#34d399', '#f87171', '#60a5fa', '#a78bfa', 
-        '#fb923c', '#2dd4bf', '#f472b6', '#38bdf8', '#c084fc',
-        '#a3e635', '#22d3ee', '#e879f9', '#fb7185', '#94a3b8'
-    ];
-
-    // Cria o novo gráfico
-    sectionCharts[type] = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: labels,
-            datasets: [{
-                data: dataValues,
-                backgroundColor: labels.map((_, i) => colors[i % colors.length]),
-                borderWidth: 0,
-                hoverOffset: 10
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'right', // Legenda ao lado
-                    labels: { color: '#94a3b8', font: { family: 'Outfit', size: 11 }, boxWidth: 12 }
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return ` ${context.label}: ${formatBRL(context.raw)}`;
-                        }
-                    }
-                }
-            },
-            layout: { padding: 0 },
-            cutout: '65%'
-        }
-    });
-}
-
-// --- MÁSCARAS DE MOEDA ---
-
-// 1. Formata o campo enquanto o usuário digita (Restaura centavos da direita pra esquerda)
-function maskCurrency(input) {
-    let value = input.value.replace(/\D/g, ""); // Remove tudo que não for número
-    if (value === "") {
-        input.value = "";
-        return;
-    }
-    // Converte para centavos e aplica o padrão brasileiro (ex: 1000 vira 10,00)
-    value = (parseInt(value, 10) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    input.value = value;
-}
-
-// 2. Limpa a formatação para salvar no banco de dados (ex: "1.500,00" vira 1500.00)
-function parseCurrency(valString) {
-    if (!valString) return 0;
-    if (typeof valString === 'number') return valString;
-    return Number(valString.replace(/\./g, "").replace(",", "."));
-}
-
-// 3. Formata o número do banco para exibir no input quando for editar (ex: 1500.00 vira "1.500,00")
-function formatForInput(num) {
-    if (num === null || num === undefined || isNaN(num)) return "";
-    return Number(num).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // --- GERAÇÃO DE RELATÓRIO PDF CORPORATIVO (DESIGN PREMIUM) ---
@@ -1829,7 +1054,53 @@ function performGlobalSearch() {
     `);
 }
 
-// Expõe as funções para o HTML (Caso esteja usando MVC ou módulos)
+// Expõe as funções para o HTML (Como agora script.js é módulo ES6)
+window.loginGoogle = loginGoogle;
+window.logoutGoogle = logoutGoogle;
+window.resetSystem = resetSystem;
+
+window.switchView = switchView;
+window.handleMonthChange = handleMonthChange;
+
+window.exportData = exportData;
+window.triggerImport = triggerImport;
+window.handleImport = handleImport;
+
+window.applyFilter = applyFilter;
+window.applyFilterFixed = applyFilterFixed;
+window.applySort = applySort;
+
+window.openTransactionModal = openTransactionModal;
+window.closeTransactionModal = closeTransactionModal;
+window.saveTransactionForm = saveTransactionForm;
+window.delRow = delRow;
+window.toggleStatus = toggleStatus;
+window.toggleAllMonths = toggleAllMonths;
+window.toggleMethodStyle = toggleMethodStyle;
+
+window.toggleMobileMenu = toggleMobileMenu;
+window.closeMobileMenu = closeMobileMenu;
+
+window.toggleSectionBody = toggleSectionBody;
+window.toggleSectionChart = toggleSectionChart;
+
+window.openGoalModal = openGoalModal;
+window.closeGoalModal = closeGoalModal;
+window.selectIcon = selectIcon;
+window.saveGoalForm = saveGoalForm;
+window.deleteGoal = deleteGoal;
+
+window.openCardModal = openCardModal;
+window.closeCardModal = closeCardModal;
+window.selectCardColor = selectCardColor;
+window.saveCardForm = saveCardForm;
+window.deleteCard = deleteCard;
+window.payInvoice = payInvoice;
+
+window.maskCurrency = maskCurrency;
+
+window.generatePDF = generatePDF;
+
 window.openSearchModal = openSearchModal;
 window.closeSearchModal = closeSearchModal;
 window.performGlobalSearch = performGlobalSearch;

@@ -1,0 +1,157 @@
+<div class="grid" style="margin-bottom: 24px;">
+  <div class="card accent" style="display: flex; justify-content: space-between; align-items: center; padding: 20px;">
+    <div>
+      <div class="kpi-label">Saldo de <span id="month-name-display">...</span></div>
+
+      <div class="kpi-val" id="m-balance">R$ 0,00</div>
+
+      <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 5px;">
+        Comprometido: <span id="m-committed-balance" style="font-weight: bold;">R$ 0,00</span>
+      </div>
+
+      <div style="font-size: 0.8rem; opacity: 0.8; margin-top: 5px;">
+        Vindo de antes: <span id="m-prev-balance" style="font-weight: bold;">R$ 0,00</span>
+      </div>
+    </div>
+
+    <div style="text-align: right;">
+      <div style="font-size: 0.9rem; color: var(--success);" title="Ganho neste mês">+ <span id="m-inc">0</span></div>
+      <div style="font-size: 0.9rem; color: var(--danger);" title="Gasto neste mês">- <span id="m-exp">0</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="display: flex; align-items: center; justify-content: center; display: none;">
+    <canvas id="catChart" style="max-height: 100px;"></canvas>
+  </div>
+</div>
+
+<div class="section-panel">
+  <div class="section-header" id="header-fixed">
+    <div class="section-info">
+      <span class="section-title">Despesas Fixas</span>
+      <span class="section-total" id="total-fixed">R$ 0,00</span>
+    </div>
+    <div class="section-actions">
+      <button class="btn-small-action" onclick="toggleSectionChart('fixed', this)" title="Ver Gráfico">
+        <i class="fas fa-chart-pie"></i>
+      </button>
+      <button class="btn-small-action" onclick="openTransactionModal('fixed')" title="Adicionar">
+        <i class="fas fa-plus"></i>
+      </button>
+      <button class="btn-small-action" onclick="toggleSectionBody('fixed', this)">
+        <i class="fas fa-chevron-down" id="icon-fixed"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="section-body" id="body-fixed">
+    <div class="section-chart-area" id="chart-area-fixed">
+      <canvas id="chart-fixed"></canvas>
+    </div>
+
+    <div class="filter-toolbar">
+      <i class="fas fa-filter icon-filter"></i>
+      <select id="filter-category-fixed" onchange="applyFilterFixed(this.value)" class="select-styled">
+        <option value="all">Todas as Categorias</option>
+      </select>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Descrição</th>
+            <th>Cat</th>
+            <th>Valor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-fixed"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="section-panel">
+  <div class="section-header" id="header-variable">
+    <div class="section-info">
+      <span class="section-title">Gastos Variáveis</span>
+      <span class="section-total" id="total-variable">R$ 0,00</span>
+    </div>
+    <div class="section-actions">
+      <button class="btn-small-action" onclick="toggleSectionChart('variable', this)" title="Ver Gráfico">
+        <i class="fas fa-chart-pie"></i>
+      </button>
+      <button class="btn-small-action" onclick="openTransactionModal('variable')">
+        <i class="fas fa-plus"></i>
+      </button>
+      <button class="btn-small-action" onclick="toggleSectionBody('variable', this)">
+        <i class="fas fa-chevron-down" id="icon-variable"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="section-body open" id="body-variable">
+    <div class="section-chart-area" id="chart-area-variable">
+      <canvas id="chart-variable"></canvas>
+    </div>
+    <div class="filter-toolbar">
+      <i class="fas fa-filter icon-filter"></i>
+      <select id="filter-category" onchange="applyFilter(this.value)" class="select-styled">
+        <option value="all">Todas as Categorias</option>
+      </select>
+
+      <button onclick="applySort('date')" class="btn-sort-mobile" title="Inverter Ordem">
+        <i class="fas fa-sort-amount-down" id="mobile-sort-icon"></i>
+      </button>
+    </div>
+    <div class="table-container">
+      <table id="table-variable">
+        <thead>
+          <tr>
+            <th onclick="applySort('date')">Data <i class="fas fa-sort sort-icon"></i></th>
+            <th onclick="applySort('desc')">Desc <i class="fas fa-sort sort-icon"></i></th>
+            <th onclick="applySort('cat')">Cat <i class="fas fa-sort sort-icon"></i></th>
+            <th onclick="applySort('val')">Valor <i class="fas fa-sort sort-icon"></i></th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-variable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="section-panel">
+  <div class="section-header" id="header-income">
+    <div class="section-info">
+      <span class="section-title">Entradas</span>
+      <span class="section-total" id="total-income" style="color: var(--success);">R$ 0,00</span>
+    </div>
+    <div class="section-actions">
+      <button class="btn-small-action" onclick="openTransactionModal('income')">
+        <i class="fas fa-plus"></i>
+      </button>
+      <button class="btn-small-action" onclick="toggleSectionBody('income', this)">
+        <i class="fas fa-chevron-down" id="icon-income"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="section-body" id="body-income">
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Descrição</th>
+            <th>Valor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-income"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
