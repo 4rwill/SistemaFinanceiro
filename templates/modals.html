@@ -1,0 +1,405 @@
+<div id="login-screen" class="modal-overlay open" style="z-index: 9999; background: #0f172a;">
+  <div style="text-align: center; animation: fadeIn 0.5s;">
+    <div class="brand" style="font-size: 2.5rem; justify-content: center; margin-bottom: 10px;">
+      <i class="fas fa-layer-group"></i> S.I.P. FINANCE
+    </div>
+    <p style="color: var(--text-muted); margin-bottom: 40px;">Seu sistema financeiro profissional.</p>
+
+    <button
+      onclick="loginGoogle()"
+      class="btn-save"
+      style="
+        width: auto;
+        padding: 15px 40px;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin: 0 auto;
+        box-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+      "
+    >
+      <i class="fab fa-google"></i> Entrar com Google
+    </button>
+    <p id="login-status" style="margin-top: 20px; font-size: 0.8rem; color: var(--text-muted); min-height: 20px;"></p>
+  </div>
+</div>
+
+<div id="card-modal-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3>Novo Cartão de Crédito</h3>
+    <div class="form-group">
+      <label>Nome do Cartão</label>
+      <input type="text" id="card-name" class="input-clean" placeholder="Ex: Nubank" />
+    </div>
+    <div class="form-group">
+      <label>Limite (R$)</label>
+      <input
+        type="text"
+        inputmode="numeric"
+        oninput="maskCurrency(this)"
+        id="card-limit"
+        class="input-clean"
+        placeholder="0,00"
+      />
+    </div>
+    <div class="form-group">
+      <label>Dia do Fechamento (Fatura)</label>
+      <input type="number" id="card-closing" class="input-clean" placeholder="Dia (ex: 5)" max="31" />
+    </div>
+    <div class="form-group">
+      <label>Cor do Cartão</label>
+      <div class="color-selector">
+        <div class="color-opt" style="background: #820ad1;" onclick="selectCardColor('#820ad1', this)"></div>
+        <div class="color-opt" style="background: #ff7a00;" onclick="selectCardColor('#ff7a00', this)"></div>
+        <div class="color-opt" style="background: #0051fff5;" onclick="selectCardColor('#0051fff5', this)"></div>
+        <div class="color-opt" style="background: #111;" onclick="selectCardColor('#111', this)"></div>
+        <div class="color-opt" style="background: #10b981;" onclick="selectCardColor('#10b981', this)"></div>
+        <div class="color-opt" style="background: #ef4444;" onclick="selectCardColor('#ef4444', this)"></div>
+
+        <div class="color-picker-wrapper" id="custom-picker-btn">
+          <i class="fa-solid fa-palette"></i>
+          <input type="color" oninput="selectCardColor(this.value, this.parentElement)" />
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button onclick="saveCardForm()" class="btn-save">Salvar</button>
+      <button onclick="closeCardModal()" class="btn-cancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="goal-modal-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3 id="modal-title" style="margin-bottom: 20px;">Nova Meta</h3>
+    <input type="hidden" id="goal-id" />
+    <div class="form-group">
+      <label>Nome do Objetivo</label>
+      <input
+        type="text"
+        id="goal-name"
+        class="input-clean"
+        placeholder="Ex: Carro Novo"
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+    </div>
+    <div class="form-group">
+      <label>Valor Total (Alvo)</label>
+      <input
+        type="text"
+        inputmode="numeric"
+        oninput="maskCurrency(this)"
+        id="goal-target"
+        class="input-clean"
+        placeholder="0,00"
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+    </div>
+    <div class="form-group">
+      <label>Valor Já Guardado</label>
+      <input
+        type="text"
+        inputmode="numeric"
+        oninput="maskCurrency(this)"
+        id="goal-current"
+        class="input-clean"
+        placeholder="0,00"
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+    </div>
+    <div class="form-group">
+      <label>Data Limite (Opcional)</label>
+      <input type="date" id="goal-date" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+    </div>
+    <div class="form-group">
+      <label>Ícone</label>
+      <div class="icon-selector">
+        <div class="icon-option active" onclick="selectIcon(this, 'fa-bullseye')"><i class="fas fa-bullseye"></i></div>
+        <div class="icon-option" onclick="selectIcon(this, 'fa-car')"><i class="fas fa-car"></i></div>
+        <div class="icon-option" onclick="selectIcon(this, 'fa-home')"><i class="fas fa-home"></i></div>
+        <div class="icon-option" onclick="selectIcon(this, 'fa-plane')"><i class="fas fa-plane"></i></div>
+        <div class="icon-option" onclick="selectIcon(this, 'fa-laptop')"><i class="fas fa-laptop"></i></div>
+        <div class="icon-option" onclick="selectIcon(this, 'fa-graduation-cap')"><i class="fas fa-graduation-cap"></i></div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+      <button onclick="saveGoalForm()" class="btn-save">Salvar</button>
+      <button onclick="closeGoalModal()" class="btn-cancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="trans-modal-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3 id="trans-modal-title" style="margin-bottom: 20px;">Nova Transação</h3>
+
+    <input type="hidden" id="trans-id" />
+    <input type="hidden" id="trans-type" />
+
+    <div class="form-group">
+      <label>Descrição</label>
+      <input
+        type="text"
+        id="trans-desc"
+        class="input-clean"
+        placeholder="Ex: Conta de Luz"
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+    </div>
+
+    <div class="form-group">
+      <label>Valor (R$)</label>
+      <input
+        type="text"
+        inputmode="numeric"
+        oninput="maskCurrency(this)"
+        id="trans-val"
+        class="input-clean"
+        placeholder="0,00"
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+    </div>
+
+    <div class="form-group" id="field-date" style="display: none;">
+      <label>Data</label>
+      <input type="date" id="trans-date" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+    </div>
+
+    <div class="form-group" id="field-method" style="display: none;">
+      <label>Forma de Pagamento</label>
+      <div class="method-selector">
+        <label class="method-opt active">
+          <input type="radio" name="trans-method" value="debit" checked onchange="toggleMethodStyle(this)" />
+          <i class="fas fa-wallet"></i> Débito
+        </label>
+        <div id="card-options-container" style="display: contents;"></div>
+      </div>
+    </div>
+
+    <div class="form-group" id="field-cat" style="display: none;">
+      <label>Categoria</label>
+      <input
+        type="text"
+        id="trans-cat"
+        class="input-clean"
+        placeholder="Selecione ou digite..."
+        style="border-bottom: 1px solid #334155; padding: 10px 0;"
+      />
+      <div id="category-chips-container" class="category-chips"></div>
+    </div>
+
+    <div class="form-group" id="field-paid" style="display: none; margin-bottom: 15px;">
+      <label
+        style="
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          cursor: pointer;
+          padding: 10px;
+          background: rgba(255, 255, 255, 0.05);
+          border-radius: 8px;
+        "
+      >
+        <input type="checkbox" id="trans-paid" style="width: 18px; height: 18px; accent-color: var(--primary);" />
+        <span>Esta conta já foi paga este mês?</span>
+      </label>
+    </div>
+
+    <div class="form-group" id="field-months" style="display: none;">
+      <label style="margin-bottom: 10px;">Repetir em quais meses?</label>
+
+      <div class="recurrence-box" style="background: transparent; border: none; padding: 0;">
+        <div style="margin-bottom: 10px; text-align: right;">
+          <button
+            type="button"
+            onclick="toggleAllMonths()"
+            style="
+              background: transparent;
+              color: var(--primary);
+              border: 1px solid var(--primary);
+              cursor: pointer;
+              font-size: 0.75rem;
+              padding: 4px 12px;
+              border-radius: 20px;
+            "
+          >
+            Marcar/Desmarcar Todos
+          </button>
+        </div>
+
+        <div class="month-grid">
+          <label class="month-check"><input type="checkbox" value="janeiro" />JAN</label>
+          <label class="month-check"><input type="checkbox" value="fevereiro" />FEV</label>
+          <label class="month-check"><input type="checkbox" value="marco" />MAR</label>
+          <label class="month-check"><input type="checkbox" value="abril" />ABR</label>
+          <label class="month-check"><input type="checkbox" value="maio" />MAI</label>
+          <label class="month-check"><input type="checkbox" value="junho" />JUN</label>
+          <label class="month-check"><input type="checkbox" value="julho" />JUL</label>
+          <label class="month-check"><input type="checkbox" value="agosto" />AGO</label>
+          <label class="month-check"><input type="checkbox" value="setembro" />SET</label>
+          <label class="month-check"><input type="checkbox" value="outubro" />OUT</label>
+          <label class="month-check"><input type="checkbox" value="novembro" />NOV</label>
+          <label class="month-check"><input type="checkbox" value="dezembro" />DEZ</label>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 30px;">
+      <button onclick="saveTransactionForm()" class="btn-save">Salvar</button>
+      <button onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="mobile-menu-overlay" class="modal-overlay" style="align-items: flex-end;" onclick="closeMobileMenu()">
+  <div class="mobile-drawer" onclick="event.stopPropagation()">
+    <div style="width: 40px; height: 4px; background: rgba(255, 255, 255, 0.2); border-radius: 2px; margin: 0 auto 20px auto;"></div>
+
+    <h3 style="margin-bottom: 20px; color: var(--primary);">Navegação & Opções</h3>
+
+    <div class="drawer-item" onclick="closeMobileMenu(); switchView('goals', null)">
+      <div class="icon-box" style="background: rgba(251, 191, 36, 0.1); color: var(--primary);">
+        <i class="fas fa-bullseye"></i>
+      </div>
+      <div>
+        <div style="font-weight: 600;">Metas & Sonhos</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Acompanhe seus objetivos</div>
+      </div>
+    </div>
+
+    <div style="width: 100%; height: 1px; background: rgba(255, 255, 255, 0.05); margin: 15px 0;"></div>
+
+    <div class="drawer-item" onclick="exportData()">
+      <div class="icon-box"><i class="fas fa-file-export"></i></div>
+      <div>
+        <div style="font-weight: 600;">Backup (Exportar)</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Salvar dados no arquivo</div>
+      </div>
+    </div>
+
+    <div class="drawer-item" onclick="triggerImport()">
+      <div class="icon-box"><i class="fas fa-file-import"></i></div>
+      <div>
+        <div style="font-weight: 600;">Restaurar (Importar)</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Carregar arquivo JSON</div>
+      </div>
+    </div>
+
+    <div class="drawer-item" onclick="resetSystem()" style="margin-top: 10px;">
+      <div class="icon-box" style="background: rgba(248, 113, 113, 0.1); color: var(--danger);"><i class="fas fa-power-off"></i></div>
+      <div>
+        <div style="font-weight: 600; color: var(--danger);">Resetar Sistema</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Apagar todos os dados</div>
+      </div>
+    </div>
+
+    <div
+      id="mobile-user-info"
+      style="
+        padding: 15px 0;
+        margin-top: 5px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+        display: none;
+        align-items: center;
+        gap: 12px;
+      "
+    >
+      <img
+        id="mobile-user-avatar"
+        src=""
+        alt="Avatar"
+        style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--primary); object-fit: cover;"
+      />
+      <div style="overflow: hidden;">
+        <div
+          id="mobile-user-name"
+          style="
+            font-size: 0.95rem;
+            color: #fff;
+            font-weight: 600;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+          "
+        >
+          ...
+        </div>
+        <div
+          id="mobile-user-email"
+          style="
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+          "
+        >
+          ...
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="drawer-item"
+      onclick="logoutGoogle()"
+      style="border-top: 1px solid rgba(255, 255, 255, 0.05); margin-top: 10px; padding-top: 15px;"
+    >
+      <div class="icon-box" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1;">
+        <i class="fas fa-sign-out-alt"></i>
+      </div>
+      <div>
+        <div style="font-weight: 600; color: #cbd5e1;">Sair da Conta</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Desconectar do Google</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="search-modal-overlay" class="modal-overlay">
+  <div class="modal-box" style="max-width: 550px; height: 80vh; display: flex; flex-direction: column; padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h3 style="margin: 0;"><i class="fas fa-search" style="color: var(--primary);"></i> Busca Global</h3>
+      <button
+        onclick="closeSearchModal()"
+        style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem;"
+      >
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 15px;">
+      <input
+        type="text"
+        id="global-search-input"
+        class="input-clean"
+        placeholder="Pesquise por nome ou categoria (ex: iFood, Luz)..."
+        onkeyup="performGlobalSearch()"
+        style="
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 15px;
+          border-radius: 8px;
+          background: rgba(0, 0, 0, 0.2);
+          font-size: 1rem;
+        "
+      />
+    </div>
+
+    <div
+      id="search-results-container"
+      style="flex: 1; overflow-y: auto; padding-right: 5px; display: flex; flex-direction: column; gap: 10px;"
+    >
+      <div style="text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 0.95rem;">
+        <i
+          class="fas fa-keyboard"
+          style="font-size: 2rem; margin-bottom: 10px; opacity: 0.5; display: block;"
+        ></i>
+        Digite algo para pesquisar em todos os meses do ano.
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="import-file" style="display: none;" accept=".json" onchange="handleImport(this)" />
+<div id="toast"><i class="fas fa-check-circle" style="color: var(--success);"></i> Dados Salvos</div>
+
