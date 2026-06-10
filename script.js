@@ -3,6 +3,7 @@ import {
     DB_KEY,
     MONTHS,
     db,
+    setDb,
     currentUser,
     startAuthObserver,
     loginGoogle,
@@ -182,15 +183,26 @@ function handleImport(input) {
         input.value = ''; return;
     }
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
         try {
             const parsed = JSON.parse(e.target.result);
             if (!parsed.months) throw new Error("Arquivo inválido");
-            db = parsed;
-            saveData(); // Salva na nuvem
+
+            // Garante que todos os meses existam no arquivo importado
+            MONTHS.forEach(m => {
+                if (!parsed.months[m]) parsed.months[m] = { fixed: [], variable: [], income: [] };
+            });
+            if (!parsed.goals) parsed.goals = [];
+            if (!parsed.cards) parsed.cards = [];
+
+            setDb(parsed); // Substitui o conteúdo sem reatribuir o binding do módulo
+            await saveData(); // Salva na nuvem
             alert("Importação enviada para a nuvem!");
             location.reload();
-        } catch (err) { alert("Erro ao importar arquivo."); }
+        } catch (err) {
+            console.error("Erro ao importar:", err);
+            alert("Erro ao importar arquivo: " + err.message);
+        }
     };
     reader.readAsText(file);
 }
@@ -489,18 +501,14 @@ function updateCalculations() {
     const currentIndex = MONTHS.indexOf(currentMonthName);
     
     let previousBalanceReal = 0;
-    let previousBalanceCommitted = 0;
     
-    // 1. Calcula os meses anteriores
+    // 1. Calcula os meses anteriores (apenas saldo REAL — baseado no que foi efetivamente pago)
     for (let i = 0; i < currentIndex; i++) {
         const m = MONTHS[i];
         const d = db.months[m];
         
         const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-        
-        // Separa o que foi pago do que é o total projetado
         const fixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-        const fixedTotal = d.fixed.reduce((a, b) => a + Number(b.val), 0);
         
         const expVar = d.variable.reduce((a, b) => {
             if (!b.method || b.method === 'debit') return a + Number(b.val);
@@ -508,7 +516,6 @@ function updateCalculations() {
         }, 0);
         
         previousBalanceReal += (inc - (fixedPaid + expVar));
-        previousBalanceCommitted += (inc - (fixedTotal + expVar));
     }
 
     // 2. Calcula o mês atual
@@ -528,8 +535,10 @@ function updateCalculations() {
     const currentExpCommitted = currentFixedTotal + currentVar;
     
     // 3. Resultados Finais
+    // Saldo Real: baseado apenas no que foi efetivamente pago
     const totalBalanceReal = previousBalanceReal + currentInc - currentExpPaid;
-    const totalBalanceCommitted = previousBalanceCommitted + currentInc - currentExpCommitted;
+    // Saldo Comprometido: saldo real anterior + projeção apenas do mês atual (fixos totais)
+    const totalBalanceCommitted = previousBalanceReal + currentInc - currentExpCommitted;
 
     // 4. Atualiza a Tela Mensal
     document.getElementById('m-prev-balance').innerText = formatBRL(previousBalanceReal);
@@ -748,18 +757,16 @@ function generatePDF() {
         // --- CÁLCULOS DO RESUMO (Com Histórico e Cartões) ---
         const currentIndex = MONTHS.indexOf(currentMonth);
         let previousBalanceReal = 0;
-        let previousBalanceCommitted = 0;
         
+        // Meses anteriores: apenas saldo REAL (baseado no que foi efetivamente pago)
         for (let i = 0; i < currentIndex; i++) {
             const m = MONTHS[i];
             const d = db.months[m];
             const pastInc = d.income.reduce((a, b) => a + Number(b.val), 0);
             const pastFixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-            const pastFixedTotal = d.fixed.reduce((a, b) => a + Number(b.val), 0);
             const pastVar = d.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
             
             previousBalanceReal += (pastInc - (pastFixedPaid + pastVar));
-            previousBalanceCommitted += (pastInc - (pastFixedTotal + pastVar));
         }
 
         const currentInc = data.income.reduce((a, b) => a + Number(b.val), 0);
@@ -833,7 +840,7 @@ function generatePDF() {
         doc.setFontSize(10);
         doc.setFont("helvetica", "italic");
         doc.setTextColor(100, 116, 139);
-        doc.text(`* Saldo Comprometido (Considerando contas pendentes): ${formatBRL(previousBalanceCommitted + currentInc - currentExpCommitted)}`, 14, currentY);
+        doc.text(`* Saldo Comprometido (Considerando contas pendentes do mês): ${formatBRL(previousBalanceReal + currentInc - currentExpCommitted)}`, 14, currentY);
         
         currentY += 15;
 

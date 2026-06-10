@@ -192,7 +192,13 @@ export function renderDashboard() {
     const expPaid = fixedPaid + varTotal;
     const expCommitted = fixedTotal + varTotal;
 
-    if (index <= currentMonthIndex) {
+    if (index < currentMonthIndex) {
+      // Meses passados: usa despesa efetivamente paga (realizada)
+      totalInc += inc;
+      totalExpPaid += expPaid;
+      totalExpCommitted += expPaid;
+    } else if (index === currentMonthIndex) {
+      // Mês atual: usa projeção (fixos totais + variáveis) para o comprometido
       totalInc += inc;
       totalExpPaid += expPaid;
       totalExpCommitted += expCommitted;

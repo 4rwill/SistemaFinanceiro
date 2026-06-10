@@ -39,6 +39,14 @@ MONTHS.forEach((m) => {
   db.months[m] = { fixed: [], variable: [], income: [] };
 });
 
+// Permite substituir o conteúdo do db sem reatribuir o binding do módulo
+export function setDb(newData) {
+  // Limpa todas as propriedades existentes
+  Object.keys(db).forEach((key) => delete db[key]);
+  // Copia as novas propriedades
+  Object.assign(db, newData);
+}
+
 // Hooks opcionais para o resto do app (View/Controller)
 let modelHooks = {
   showToast: null,
