@@ -33,11 +33,91 @@ export const {
 
 export let currentUser = null; // Guarda quem está logado
 
-// Estrutura Inicial do Banco de Dados
-export let db = { months: {}, goals: [], cards: [] };
-MONTHS.forEach((m) => {
-  db.months[m] = { fixed: [], variable: [], income: [] };
-});
+// --- ANO SELECIONADO ---
+export let selectedYear = new Date().getFullYear();
+
+export function setSelectedYear(year) {
+  selectedYear = year;
+  ensureYearExists(year);
+}
+
+// --- ESTRUTURA DE DADOS COM SUPORTE A MÚLTIPLOS ANOS ---
+
+// Cria estrutura de meses vazia para um ano
+function createEmptyMonths() {
+  const months = {};
+  MONTHS.forEach((m) => {
+    months[m] = { fixed: [], variable: [], income: [] };
+  });
+  return months;
+}
+
+// Estrutura Inicial do Banco de Dados (agora com years)
+const currentYear = new Date().getFullYear();
+export let db = {
+  years: { [currentYear]: { months: createEmptyMonths() } },
+  goals: [],
+  cards: [],
+};
+
+// Garante que um ano exista na estrutura
+export function ensureYearExists(year) {
+  if (!db.years) db.years = {};
+  if (!db.years[year]) {
+    db.years[year] = { months: createEmptyMonths() };
+  }
+  // Garante integridade dos meses dentro do ano
+  MONTHS.forEach((m) => {
+    if (!db.years[year].months[m]) {
+      db.years[year].months[m] = { fixed: [], variable: [], income: [] };
+    }
+  });
+}
+
+// Acessor centralizado: retorna os meses do ano selecionado
+export function getMonths() {
+  ensureYearExists(selectedYear);
+  return db.years[selectedYear].months;
+}
+
+// Retorna lista de anos disponíveis no db (ordenados)
+export function getAvailableYears() {
+  if (!db.years) return [currentYear];
+  const years = Object.keys(db.years).map(Number).sort((a, b) => a - b);
+  // Garante que o ano atual e o próximo estejam disponíveis
+  const thisYear = new Date().getFullYear();
+  if (!years.includes(thisYear)) years.push(thisYear);
+  return years.sort((a, b) => a - b);
+}
+
+// Retorna o saldo histórico acumulado de todos os anos anteriores ao ano alvo
+export function getAccumulatedBalanceUpToYear(targetYear) {
+  let accumulated = 0;
+  if (!db.years) return 0;
+
+  const previousYears = Object.keys(db.years)
+    .map(Number)
+    .filter((y) => y < targetYear)
+    .sort((a, b) => a - b);
+
+  previousYears.forEach((y) => {
+    const monthsData = db.years[y].months;
+    if (!monthsData) return;
+    MONTHS.forEach((m) => {
+      const d = monthsData[m];
+      if (!d) return;
+      const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
+      const fixedPaid = d.fixed.filter((x) => x.paid).reduce((a, b) => a + Number(b.val), 0);
+      const expVar = d.variable.reduce((a, b) => {
+        if (!b.method || b.method === 'debit') return a + Number(b.val);
+        return a;
+      }, 0);
+      accumulated += inc - (fixedPaid + expVar);
+    });
+  });
+
+  return accumulated;
+}
 
 // Permite substituir o conteúdo do db sem reatribuir o binding do módulo
 export function setDb(newData) {
@@ -45,6 +125,29 @@ export function setDb(newData) {
   Object.keys(db).forEach((key) => delete db[key]);
   // Copia as novas propriedades
   Object.assign(db, newData);
+
+  // Migra dados legados se necessário (importação de backup antigo)
+  migrateIfNeeded();
+}
+
+// --- MIGRAÇÃO DE DADOS LEGADOS ---
+// Detecta a estrutura antiga (sem `years`) e converte automaticamente
+function migrateIfNeeded() {
+  if (db.months && !db.years) {
+    console.log('Migrando dados legados para estrutura com anos...');
+    const yearToUse = new Date().getFullYear();
+    db.years = { [yearToUse]: { months: db.months } };
+    delete db.months;
+  }
+
+  // Garante que years existe
+  if (!db.years) {
+    db.years = { [new Date().getFullYear()]: { months: createEmptyMonths() } };
+  }
+
+  // Garante que goals e cards existam
+  if (!db.goals) db.goals = [];
+  if (!db.cards) db.cards = [];
 }
 
 // Hooks opcionais para o resto do app (View/Controller)
@@ -95,11 +198,24 @@ export async function loadDataCloud() {
   if (docSnap.exists()) {
     // CENÁRIO 1: Já tem dados na nuvem -> Baixa e usa
     console.log('Dados encontrados na nuvem!');
-    db = docSnap.data();
-    // Garante integridade
-    MONTHS.forEach((m) => {
-      if (!db.months[m]) db.months[m] = { fixed: [], variable: [], income: [] };
-    });
+    const data = docSnap.data();
+
+    // Limpa e carrega
+    Object.keys(db).forEach((key) => delete db[key]);
+    Object.assign(db, data);
+
+    // Migra se for estrutura legada (sem years)
+    const wasMigrated = !!(db.months && !db.years);
+    migrateIfNeeded();
+
+    // Garante integridade do ano selecionado
+    ensureYearExists(selectedYear);
+
+    // Se migrou, salva a nova estrutura na nuvem
+    if (wasMigrated) {
+      console.log('Estrutura legada migrada. Salvando nova versão na nuvem...');
+      await saveData();
+    }
   } else {
     // CENÁRIO 2: Primeira vez na nuvem (Novo Usuário)
     console.log('Conta nova detectada.');
@@ -117,16 +233,20 @@ export async function loadDataCloud() {
         console.log('Migrando dados locais para a nuvem...');
         try {
           const parsed = JSON.parse(localData);
-          db = { ...db, ...parsed };
+          Object.keys(db).forEach((key) => delete db[key]);
+          Object.assign(db, parsed);
+          migrateIfNeeded();
         } catch (e) {
           // mantém db inicial se JSON inválido
         }
       } else {
         // Se cancelar, zera a memória RAM para não subir sujeira
         console.log('Iniciando conta limpa.');
-        db = { months: {}, goals: [], cards: [] };
-        MONTHS.forEach((m) => {
-          db.months[m] = { fixed: [], variable: [], income: [] };
+        Object.keys(db).forEach((key) => delete db[key]);
+        Object.assign(db, {
+          years: { [new Date().getFullYear()]: { months: createEmptyMonths() } },
+          goals: [],
+          cards: [],
         });
       }
     }
@@ -157,10 +277,12 @@ export async function saveData() {
 
 export async function resetSystem() {
   if (confirm('CUIDADO: Isso apagará TODOS os dados NA NUVEM permanentemente. Continuar?')) {
-    // 1. Zera a memória local
-    db = { months: {}, goals: [], cards: [] };
-    MONTHS.forEach((m) => {
-      db.months[m] = { fixed: [], variable: [], income: [] };
+    // 1. Zera a memória local (nova estrutura com years)
+    Object.keys(db).forEach((key) => delete db[key]);
+    Object.assign(db, {
+      years: { [new Date().getFullYear()]: { months: createEmptyMonths() } },
+      goals: [],
+      cards: [],
     });
 
     // Feedback visual para o usuário não achar que travou
@@ -177,4 +299,3 @@ export async function resetSystem() {
     location.reload();
   }
 }
-

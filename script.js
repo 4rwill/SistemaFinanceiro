@@ -4,6 +4,12 @@ import {
     MONTHS,
     db,
     setDb,
+    selectedYear,
+    setSelectedYear,
+    getMonths,
+    getAvailableYears,
+    getAccumulatedBalanceUpToYear,
+    ensureYearExists,
     currentUser,
     startAuthObserver,
     loginGoogle,
@@ -86,7 +92,9 @@ window.onload = function() {
             }
 
                 await loadDataCloud();
-                setupUI({ viewState, updateCalculations });
+                // setupUI agora é async: garante que o template está no DOM antes de renderizar
+                await setupUI({ viewState, updateCalculations });
+                populateYearSelector();
             } else {
                 // USUÁRIO DESLOGADO
                 if (loginScreen) loginScreen.style.display = 'flex';
@@ -117,13 +125,26 @@ function switchView(viewId, btn) {
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewId}`).classList.add('active');
 
-    // 3. Lógica de Título
+    // 3. Lógica de Título e controles de período
     const title = document.getElementById('page-title');
     const selector = document.getElementById('month-control');
+    const yearBadge = document.getElementById('year-badge');
+    const yearBadgeLabel = document.getElementById('year-badge-label');
+
+    // Mostra/esconde o badge do ano no dashboard
+    if (yearBadge) {
+        if (viewId === 'dashboard') {
+            yearBadge.style.display = 'flex';
+            if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${selectedYear}`;
+        } else {
+            yearBadge.style.display = 'none';
+        }
+    }
 
     if(viewId === 'monthly') {
         title.innerHTML = 'GESTÃO DE <span id="header-month-display">...</span>';
-        selector.style.display = 'block'; 
+        selector.style.display = 'block';
+        populateYearSelector(); // garante que o seletor de ano está sempre preenchido
         ensureViewTemplateLoaded('monthly').then(() => {
             renderMonthly({ viewState, updateCalculations });
         });
@@ -137,7 +158,8 @@ function switchView(viewId, btn) {
     } 
     else if (viewId === 'cards') { 
         title.innerText = "MEUS CARTÕES";
-        selector.style.display = 'block'; 
+        selector.style.display = 'block';
+        populateYearSelector(); // garante que o seletor de ano está sempre preenchido
         ensureViewTemplateLoaded('cards').then(() => {
             renderCards();
         });
@@ -158,6 +180,53 @@ function handleMonthChange() {
     }
     if(document.getElementById('view-monthly').classList.contains('active')) {
         ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
+    }
+}
+
+// --- SELETOR DE ANO ---
+function populateYearSelector() {
+    const select = document.getElementById('year-select');
+    if (!select) return;
+    
+    const years = getAvailableYears();
+    const currentVal = select.value;
+    select.innerHTML = '';
+    
+    years.forEach(y => {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        select.appendChild(opt);
+    });
+    
+    select.value = selectedYear;
+}
+
+function handleYearChange() {
+    const select = document.getElementById('year-select');
+    if (!select) return;
+    
+    const newYear = Number(select.value);
+    setSelectedYear(newYear);
+
+    // Atualiza o badge do dashboard
+    const yearBadgeLabel = document.getElementById('year-badge-label');
+    if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
+
+    // Reseta o seletor de mês: mês atual se for o ano corrente, janeiro caso contrário
+    const monthSelect = document.getElementById('month-select');
+    if (monthSelect) {
+        const isCurrentYear = newYear === new Date().getFullYear();
+        monthSelect.value = isCurrentYear ? MONTHS[new Date().getMonth()] : 'janeiro';
+    }
+
+    // Atualiza a view ativa
+    if(document.getElementById('view-dashboard').classList.contains('active')) {
+        ensureViewTemplateLoaded('dashboard').then(() => renderDashboard());
+    } else if(document.getElementById('view-monthly').classList.contains('active')) {
+        ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
+    } else if(document.getElementById('view-cards').classList.contains('active')) {
+        ensureViewTemplateLoaded('cards').then(() => renderCards());
     }
 }
 
@@ -246,7 +315,7 @@ function openTransactionModal(type, id = null) {
     document.querySelectorAll('.month-check input').forEach(cb => { cb.checked = false; });
     
     const dateInput = document.getElementById('trans-date');
-    const year = new Date().getFullYear();
+    const year = selectedYear;
     const monthIndex = MONTHS.indexOf(m); 
 
     const pad = (n) => n < 10 ? '0' + n : n;
@@ -300,11 +369,11 @@ function openTransactionModal(type, id = null) {
     if (type === 'fixed') {
         document.getElementById('field-months').style.display = 'block';
         if (id) {
-            const currentItem = db.months[m][type].find(x => x.id === id);
+            const currentItem = getMonths()[m][type].find(x => x.id === id);
             if(currentItem) {
                 originalDesc = currentItem.desc;
                 MONTHS.forEach(month => {
-                    const exists = db.months[month].fixed.some(x => x.desc === originalDesc);
+                    const exists = getMonths()[month].fixed.some(x => x.desc === originalDesc);
                     if (exists) {
                         const checkbox = document.querySelector(`.month-check input[value="${month}"]`);
                         if(checkbox) checkbox.checked = true;
@@ -321,7 +390,7 @@ function openTransactionModal(type, id = null) {
 
     if (type === 'variable' || type === 'fixed') {
         // Tenta achar a categoria se estivermos editando um item existente
-        const itemAtual = id ? db.months[m][type].find(x => x.id === id) : null;
+        const itemAtual = id ? getMonths()[m][type].find(x => x.id === id) : null;
         renderCategoryChips(itemAtual ? itemAtual.cat : null);
     }
 
@@ -333,7 +402,7 @@ function openTransactionModal(type, id = null) {
 
     if (id) {
         // Correção para achar ID também no Income
-        const item = db.months[m][type].find(x => x.id === id);
+        const item = getMonths()[m][type].find(x => x.id === id);
         if (item) {
             document.getElementById('trans-desc').value = item.desc;
             document.getElementById('trans-val').value = formatForInput(item.val);
@@ -390,7 +459,7 @@ function saveTransactionForm() {
 
         MONTHS.forEach(m => {
             const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
-            const list = db.months[m].fixed;
+            const list = getMonths()[m].fixed;
             let idx = -1;
             
             if (currentTransId && m === currentMonth) {
@@ -422,13 +491,13 @@ function saveTransactionForm() {
     }
     else if (type === 'variable') {
          if (currentTransId) {
-            const idx = db.months[currentMonth][type].findIndex(x => x.id === currentTransId);
+            const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
             if(idx > -1) {
-                db.months[currentMonth][type][idx].desc = desc;
-                db.months[currentMonth][type][idx].val = val;
-                db.months[currentMonth][type][idx].date = document.getElementById('trans-date').value;
-                db.months[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
-                db.months[currentMonth][type][idx].method = method; 
+                getMonths()[currentMonth][type][idx].desc = desc;
+                getMonths()[currentMonth][type][idx].val = val;
+                getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
+                getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
+                getMonths()[currentMonth][type][idx].method = method; 
             }
         } else {
             targetHighlightId = Date.now() + Math.random();
@@ -440,19 +509,19 @@ function saveTransactionForm() {
                 cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
                 method: method 
             };
-            db.months[currentMonth][type].push(newItem);
+            getMonths()[currentMonth][type].push(newItem);
         }
     }
     else if (type === 'income') {
         if (currentTransId) {
-            const idx = db.months[currentMonth].income.findIndex(x => x.id === currentTransId);
+            const idx = getMonths()[currentMonth].income.findIndex(x => x.id === currentTransId);
             if(idx > -1) {
-                db.months[currentMonth].income[idx].desc = desc;
-                db.months[currentMonth].income[idx].val = val;
+                getMonths()[currentMonth].income[idx].desc = desc;
+                getMonths()[currentMonth].income[idx].val = val;
             }
         } else {
             targetHighlightId = Date.now() + Math.random();
-            db.months[currentMonth].income.push({
+            getMonths()[currentMonth].income.push({
                 id: targetHighlightId,
                 desc: desc,
                 val: val
@@ -483,29 +552,35 @@ function saveTransactionForm() {
 
 function delRow(month, type, idx) {
     if(confirm('Excluir item?')) {
-        db.months[month][type].splice(idx, 1);
+        getMonths()[month][type].splice(idx, 1);
         saveData();
         renderMonthly({ viewState, updateCalculations });
     }
 }
 
 function toggleStatus(month, idx) {
-    db.months[month].fixed[idx].paid = !db.months[month].fixed[idx].paid;
+    getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
     saveData();
     renderMonthly({ viewState, updateCalculations });
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
 function updateCalculations() {
-    const currentMonthName = document.getElementById('month-select').value;
+    const currentMonthName = document.getElementById('month-select')?.value;
+    // Guarda contra meses inválidos (ex: durante a inicialização antes do setupUI)
+    if (!currentMonthName || !MONTHS.includes(currentMonthName)) return;
     const currentIndex = MONTHS.indexOf(currentMonthName);
     
-    let previousBalanceReal = 0;
+    // Guarda crítico: se a tela mensal não estiver montada, não atualiza o DOM e não quebra a cadeia
+    if (!document.getElementById('m-prev-balance')) return;
     
-    // 1. Calcula os meses anteriores (apenas saldo REAL — baseado no que foi efetivamente pago)
+    // 0. Pega o saldo acumulado histórico de todos os anos anteriores ao selecionado
+    let previousBalanceReal = getAccumulatedBalanceUpToYear(selectedYear);
+    
+    // 1. Calcula os meses anteriores do ANO ATUAL (apenas saldo REAL — baseado no que foi efetivamente pago)
     for (let i = 0; i < currentIndex; i++) {
         const m = MONTHS[i];
-        const d = db.months[m];
+        const d = getMonths()[m];
         
         const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
         const fixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
@@ -519,7 +594,7 @@ function updateCalculations() {
     }
 
     // 2. Calcula o mês atual
-    const currentData = db.months[currentMonthName];
+    const currentData = getMonths()[currentMonthName];
     const currentInc = currentData.income.reduce((a, b) => a + Number(b.val), 0);
     
     // Filtra gastos fixos pagos vs totais
@@ -668,7 +743,7 @@ function payInvoice(cardId, amount) {
         const cardName = cardObj ? cardObj.name : 'Cartão';
 
         // Cria o lançamento
-        db.months[currentMonth].variable.push({
+        getMonths()[currentMonth].variable.push({
             id: Date.now(),
             desc: `Pagamento Fatura ${cardName}`,
             val: amount,
@@ -752,7 +827,7 @@ function generatePDF() {
 
         const currentMonth = document.getElementById('month-select').value;
         const mesCapitalizado = currentMonth === 'marco' ? 'Março' : currentMonth.charAt(0).toUpperCase() + currentMonth.slice(1);
-        const data = db.months[currentMonth];
+        const data = getMonths()[currentMonth];
 
         // --- CÁLCULOS DO RESUMO (Com Histórico e Cartões) ---
         const currentIndex = MONTHS.indexOf(currentMonth);
@@ -761,7 +836,7 @@ function generatePDF() {
         // Meses anteriores: apenas saldo REAL (baseado no que foi efetivamente pago)
         for (let i = 0; i < currentIndex; i++) {
             const m = MONTHS[i];
-            const d = db.months[m];
+            const d = getMonths()[m];
             const pastInc = d.income.reduce((a, b) => a + Number(b.val), 0);
             const pastFixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
             const pastVar = d.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
@@ -980,7 +1055,7 @@ function performGlobalSearch() {
 
     // Vasculha todos os meses do banco
     MONTHS.forEach(m => {
-        const data = db.months[m];
+        const data = getMonths()[m];
         const monthName = m.charAt(0).toUpperCase() + m.slice(1);
 
         // Procura nas Receitas
@@ -1068,6 +1143,8 @@ window.resetSystem = resetSystem;
 
 window.switchView = switchView;
 window.handleMonthChange = handleMonthChange;
+window.handleYearChange = handleYearChange;
+window.populateYearSelector = populateYearSelector;
 
 window.exportData = exportData;
 window.triggerImport = triggerImport;
