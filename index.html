@@ -110,12 +110,25 @@
 
     <main class="main">
         <header>
+        <div class="header-title-group">
             <h2 id="page-title">VISÃO GERAL</h2>
+            <div id="year-badge" style="display:none;">
+                <i class="fas fa-calendar-alt"></i>
+                <span id="year-badge-label"></span>
+            </div>
+        </div>
             
+
             <div id="month-control" style="display: none;">
                 <div class="header-actions-container">
                     
                     
+                    <div class="select-wrapper">
+                        <select id="year-select" onchange="handleYearChange()">
+                            <!-- Preenchido dinamicamente por populateYearSelector() -->
+                        </select>
+                    </div>
+
                     <div class="select-wrapper">
                         <select id="month-select" onchange="handleMonthChange()">
                             <option value="janeiro">JANEIRO</option>

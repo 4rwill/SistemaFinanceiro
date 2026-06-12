@@ -1,4 +1,4 @@
-import { db, MONTHS } from './model.js';
+import { db, MONTHS, getMonths, selectedYear, getAccumulatedBalanceUpToYear } from './model.js';
 
 // Categorias padrão (UI - chips)
 const DEFAULT_CATEGORIES = [
@@ -140,9 +140,11 @@ export function scrollToAndHighlight(id, type, opts = {}) {
   }, 350);
 }
 
-export function setupUI({ viewState, updateCalculations } = {}) {
+export async function setupUI({ viewState, updateCalculations } = {}) {
   const hoje = new Date();
-  const nomeMes = MONTHS[hoje.getMonth()];
+  const isCurrentYear = selectedYear === hoje.getFullYear();
+  // Se for o ano atual seleciona o mês corrente; para outros anos inicia em janeiro
+  const nomeMes = isCurrentYear ? MONTHS[hoje.getMonth()] : 'janeiro';
 
   const select = document.getElementById('month-select');
   if (select) select.value = nomeMes;
@@ -154,15 +156,21 @@ export function setupUI({ viewState, updateCalculations } = {}) {
   }
 
   if (document.getElementById('view-dashboard').classList.contains('active')) {
+    // Garante que o template esteja no DOM antes de renderizar
+    await ensureViewTemplateLoaded('dashboard');
     renderDashboard();
   } else if (document.getElementById('view-monthly').classList.contains('active')) {
+    await ensureViewTemplateLoaded('monthly');
     renderMonthly({ viewState, updateCalculations });
   } else if (document.getElementById('view-cards').classList.contains('active')) {
+    await ensureViewTemplateLoaded('cards');
     renderCards();
   } else {
+    await ensureViewTemplateLoaded('goals');
     renderGoals();
   }
 }
+
 
 export async function ensureInitialTemplatesLoaded() {
   await ensureModalsLoaded();
@@ -178,10 +186,17 @@ export function renderDashboard() {
   const dInc = [];
   const dExp = [];
 
-  const currentMonthIndex = new Date().getMonth();
+  const thisYear = new Date().getFullYear();
+  const isPastYear = selectedYear < thisYear;
+  const isFutureYear = selectedYear > thisYear;
+  // Para ano passado: contabiliza todos os 12 meses
+  // Para ano atual: contabiliza até o mês corrente
+  // Para ano futuro: não contabiliza nada (todos os dados são projeção)
+  const currentMonthIndex = isPastYear ? 12 : (isFutureYear ? -1 : new Date().getMonth());
 
+  const months = getMonths();
   MONTHS.forEach((m, index) => {
-    const d = db.months[m];
+    const d = months[m];
     const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
 
     const varTotal = d.variable.reduce((a, b) => a + Number(b.val), 0);
@@ -212,8 +227,9 @@ export function renderDashboard() {
   document.getElementById('kpi-total-inc').innerText = formatBRL(totalInc);
   document.getElementById('kpi-total-exp').innerText = formatBRL(totalExpPaid);
 
-  const balanceReal = totalInc - totalExpPaid;
-  const balanceCommitted = totalInc - totalExpCommitted;
+  const previousYearsBalance = getAccumulatedBalanceUpToYear(selectedYear);
+  const balanceReal = previousYearsBalance + totalInc - totalExpPaid;
+  const balanceCommitted = previousYearsBalance + totalInc - totalExpCommitted;
 
   document.getElementById('kpi-total-balance').innerText = formatBRL(balanceReal);
 
@@ -318,7 +334,8 @@ export function renderMonthly({ viewState, updateCalculations } = {}) {
 }
 
 function updateCategoryDropdown(month, viewState = {}) {
-  const listVar = db.months[month].variable;
+  const months = getMonths();
+  const listVar = months[month].variable;
   const catsVar = new Set(['all']);
 
   listVar.forEach((item) => {
@@ -341,7 +358,7 @@ function updateCategoryDropdown(month, viewState = {}) {
     selectVar.value = catsVar.has(currentSelection) ? currentSelection : 'all';
   }
 
-  const listFixed = db.months[month].fixed;
+  const listFixed = months[month].fixed;
   const catsFixed = new Set(['all']);
 
   listFixed.forEach((item) => {
@@ -363,7 +380,7 @@ function updateCategoryDropdown(month, viewState = {}) {
 }
 
 export function renderTableRows(month, type, viewState = {}) {
-  const originalList = db.months[month][type];
+  const originalList = getMonths()[month][type];
   let tbody;
 
   if (type === 'fixed') {
@@ -621,7 +638,8 @@ export function renderCards() {
   db.cards.forEach((card) => {
     const closingDay = Number(card.closing) || 31;
 
-    const prevMonthTotal = db.months[prevMonthName].variable
+    const months = getMonths();
+    const prevMonthTotal = months[prevMonthName].variable
       .filter((item) => {
         if (item.method !== card.id) return false;
         if (!item.date) return false;
@@ -630,7 +648,7 @@ export function renderCards() {
       })
       .reduce((sum, item) => sum + Number(item.val), 0);
 
-    const currentMonthTotal = db.months[currentMonthName].variable
+    const currentMonthTotal = months[currentMonthName].variable
       .filter((item) => {
         if (item.method !== card.id) return false;
         if (!item.date) return false;
@@ -687,7 +705,7 @@ export function renderSectionChart(type) {
   const ctx = document.getElementById(`chart-${type}`).getContext('2d');
   const currentMonth = document.getElementById('month-select').value;
 
-  const list = db.months[currentMonth][type] || [];
+  const list = getMonths()[currentMonth][type] || [];
   const grouped = {};
   list.forEach((item) => {
     if (!item.cat) return;
