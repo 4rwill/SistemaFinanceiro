@@ -111,9 +111,24 @@ header {
     padding: 0 40px;
     display: flex;
     align-items: center;
+    flex-shrink: 0;
     justify-content: space-between;
+    gap: 16px;
     border-bottom: var(--border);
     background: rgba(15, 23, 42, 0.8);
+}
+
+/* Lado esquerdo do header: título + badge de ano empilhados */
+header > h2,
+header > div:not(#month-control):not(.header-actions-container) {
+    flex-shrink: 0;
+}
+
+.header-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
 }
 
 h2 { font-weight: 600; letter-spacing: -0.5px; }
@@ -1096,16 +1111,38 @@ td:first-child { white-space: nowrap; width: 1%; }
 
     /* Header Mobile */
     header {
-        height: auto; min-height: auto; padding: 15px; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px;
+        height: auto; min-height: auto; padding: 15px 20px; 
+        flex-direction: column; align-items: flex-start; justify-content: center; gap: 15px;
+        flex-shrink: 0;
     }
-    header h2 { font-size: 1rem; white-space: nowrap; }
+    
+    .header-title-group {
+        width: 100%;
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    header h2 { font-size: 1.1rem; white-space: normal; margin: 0; }
 
-    #month-control { width: auto; margin: 0; }
-    #month-control .select-wrapper {
-        width: auto !important; min-width: 0 !important; padding: 0 8px !important; height: 35px; display: flex; align-items: center;
+    #month-control { width: 100%; margin: 0; }
+    
+    .header-actions-container {
+        display: flex;
+        flex-wrap: wrap; /* Mágica da responsividade: quebra linhas se faltar espaço */
+        width: 100%;
+        gap: 10px;
+        justify-content: space-between;
     }
-    #month-control select { padding: 7px 15px 7px 0px !important; font-size: 0.8rem !important; height: 100%; }
-    .select-wrapper::after { right: 5px; font-size: 0.6rem; }
+    
+    #month-control .select-wrapper {
+        flex: 1 1 40%; /* Pega pelo menos 40% da linha e divide meio a meio com o outro select */
+        min-width: 100px;
+        width: auto !important; padding: 0 8px !important; height: 38px; display: flex; align-items: center;
+    }
+    #month-control select { padding: 7px 15px 7px 0px !important; font-size: 0.8rem !important; height: 100%; width: 100%; }
+    .select-wrapper::after { right: 8px; font-size: 0.7rem; }
 
     /* Adicione isso em qualquer lugar dentro do @media (max-width: 768px) */
     
@@ -1207,17 +1244,30 @@ td:first-child { white-space: nowrap; width: 1%; }
 
 /* --- AJUSTES DO BOTÃO NO CELULAR --- */
 @media (max-width: 768px) {
-    .header-actions-container {
-        gap: 10px;
+    /* O container já possui flex-wrap e gap setados no bloco principal de mobile acima, 
+       mas garantimos que os botões se ajustem como blocos flexíveis. */
+    .header-actions-container > button, .btn-export-pdf {
+        flex: 1 1 auto; /* Permite crescer se quebrar para a linha de baixo */
+        padding: 0 12px;
+        height: 38px; /* Alinha perfeitamente com a altura do seletor no mobile */
+        justify-content: center; /* Centraliza o ícone/texto dentro do botão */
     }
     
     .btn-export-pdf {
-        padding: 0 12px;
-        height: 35px; /* Alinha perfeitamente com a altura do seletor no mobile */
+        container-type: inline-size;
+        white-space: nowrap;
+        overflow: hidden;
     }
     
     .pdf-btn-text {
-        display: none; /* Esconde a palavra "Relatório PDF" para economizar espaço */
+        display: none; /* Padrão: Esconde o texto para não estourar telas pequenas */
+    }
+
+    /* Mágica do Container Query: Se o botão puder crescer para 160px ou mais, mostramos o texto */
+    @container (min-width: 160px) {
+        .pdf-btn-text {
+            display: inline;
+        }
     }
 }
 
@@ -1308,4 +1358,46 @@ td:first-child { white-space: nowrap; width: 1%; }
 .custom-legend-item.hidden {
     text-decoration: line-through; 
     opacity: 0.4;
+}
+
+/* --- SELETOR DE ANO --- */
+#year-select {
+    font-size: 0.85rem !important;
+    min-width: 68px;
+    color: var(--text-muted) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.5px;
+}
+
+/* Wrapper do ano é menor e tem borda diferente para distinguir do mês */
+.select-wrapper:has(#year-select) {
+    border-color: rgba(251, 191, 36, 0.3);
+    background: rgba(251, 191, 36, 0.04);
+}
+.select-wrapper:has(#year-select):hover {
+    border-color: rgba(251, 191, 36, 0.6);
+}
+
+/* Badge de ano exibido no dashboard */
+#year-badge {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    background: rgba(251, 191, 36, 0.08);
+    border: 1px solid rgba(251, 191, 36, 0.2);
+    border-radius: 20px;
+    padding: 3px 10px;
+    margin-top: 4px;
+    width: fit-content;
+}
+
+/* Mobile: year selector */
+@media (max-width: 768px) {
+    #year-select {
+        font-size: 0.75rem !important;
+        min-width: 56px;
+    }
+    #year-badge {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+    }
 }
