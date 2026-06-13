@@ -441,6 +441,19 @@ function toggleAllMonths() {
     checkboxes.forEach(c => c.checked = !allChecked);
 }
 
+// --- NOVO: Atualizador Seguro de Views ---
+function refreshActiveViews() {
+    if(document.getElementById('view-dashboard').classList.contains('active')) {
+        renderDashboard();
+    } else if(document.getElementById('view-monthly').classList.contains('active')) {
+        renderMonthly({ viewState, updateCalculations });
+    } else if(document.getElementById('view-cards').classList.contains('active')) {
+        renderCards();
+    } else if(document.getElementById('view-goals').classList.contains('active')) {
+        renderGoals();
+    }
+}
+
 function saveTransactionForm() {
     const currentMonth = document.getElementById('month-select').value;
     const type = currentTransType;
@@ -530,12 +543,11 @@ function saveTransactionForm() {
     }
 
     saveData();
-    if(document.getElementById('view-cards').classList.contains('active')) renderCards();
-    renderMonthly({ viewState, updateCalculations });
+    refreshActiveViews();
     closeTransactionModal();
 
     // --- NOVO: Chama o scroll depois de fechar o modal ---
-    if (targetHighlightId) {
+    if (targetHighlightId && document.getElementById('view-monthly').classList.contains('active')) {
         setTimeout(() => {
             scrollToAndHighlight(targetHighlightId, type, {
                 ensureSectionOpen: (t) => {
@@ -554,14 +566,14 @@ function delRow(month, type, idx) {
     if(confirm('Excluir item?')) {
         getMonths()[month][type].splice(idx, 1);
         saveData();
-        renderMonthly({ viewState, updateCalculations });
+        refreshActiveViews();
     }
 }
 
 function toggleStatus(month, idx) {
     getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
     saveData();
-    renderMonthly({ viewState, updateCalculations });
+    refreshActiveViews();
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
@@ -673,9 +685,11 @@ function saveGoalForm() {
     const newGoal = { id: currentGoalId || Date.now(), name, target, current, date, icon: selectedGoalIcon };
     if (currentGoalId) { const idx = db.goals.findIndex(g => g.id === currentGoalId); if (idx > -1) db.goals[idx] = newGoal; }
     else db.goals.push(newGoal);
-    saveData(); renderGoals(); closeGoalModal();
+    saveData(); 
+    refreshActiveViews(); 
+    closeGoalModal();
 }
-function deleteGoal(id) { if(confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if(idx > -1) db.goals.splice(idx, 1); saveData(); renderGoals(); } }
+function deleteGoal(id) { if(confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if(idx > -1) { db.goals.splice(idx, 1); saveData(); refreshActiveViews(); } } }
 
 // --- MENU MOBILE ---
 function toggleMobileMenu() {
@@ -721,12 +735,14 @@ function saveCardForm() {
     const cardData = { name, limit, closing, color: selectedCardColor };
     if (currentCardId) { const idx = db.cards.findIndex(c => c.id === currentCardId); if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; }
     else { db.cards.push({ id: 'card_' + Date.now(), ...cardData }); }
-    saveData(); renderCards(); closeCardModal();
+    saveData(); 
+    refreshActiveViews(); 
+    closeCardModal();
 }
 function deleteCard(id) {
     if(confirm("Tem certeza que deseja excluir este cartão?")) {
         const idx = db.cards.findIndex(c => c.id === id);
-        if(idx > -1) { db.cards.splice(idx, 1); saveData(); renderCards(); }
+        if(idx > -1) { db.cards.splice(idx, 1); saveData(); refreshActiveViews(); }
     }
 }
 
@@ -751,9 +767,8 @@ function payInvoice(cardId, amount) {
             cat: 'Pagamentos',
             method: 'debit' // Sai do débito (dinheiro vivo)
         });
-
         saveData();
-        renderMonthly({ viewState, updateCalculations }); // Atualiza a tabela de gastos
+        refreshActiveViews(); // Atualiza a tela ativa de forma segura
         
         // Feedback visual
         alert("Pagamento lançado no fluxo de caixa!");
