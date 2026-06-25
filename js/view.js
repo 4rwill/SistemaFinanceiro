@@ -73,8 +73,40 @@ export function showToast() {
   }
 }
 
+// --- MODO PRIVACIDADE ---
+export let isPrivacyMode = localStorage.getItem('privacyMode') !== 'false'; // Padrão: true
+let privacyBypass = false;
+
+export function togglePrivacyMode() {
+  isPrivacyMode = !isPrivacyMode;
+  localStorage.setItem('privacyMode', isPrivacyMode);
+
+  const icon = document.getElementById('privacy-icon');
+  if (icon) {
+    icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
+  }
+
+  if (typeof window.refreshActiveViews === 'function') {
+    window.refreshActiveViews();
+  }
+}
+
+export function setPrivacyBypass(val) {
+  privacyBypass = val;
+}
+
 export function formatBRL(val) {
+  if (isPrivacyMode && !privacyBypass) {
+    return 'R$ •••••';
+  }
   return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function formatPercent(val) {
+  if (isPrivacyMode && !privacyBypass) {
+    return '•••%';
+  }
+  return `${val}%`;
 }
 
 export function maskCurrency(input) {
@@ -153,6 +185,12 @@ export async function setupUI({ viewState, updateCalculations } = {}) {
   if (labelMenu) {
     const mesCapitalizado = nomeMes === 'marco' ? 'Março' : nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
     labelMenu.innerText = `Gestão de ${mesCapitalizado}`;
+  }
+
+  // Define o ícone inicial do modo privacidade
+  const privacyIcon = document.getElementById('privacy-icon');
+  if (privacyIcon) {
+    privacyIcon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
   }
 
   if (document.getElementById('view-dashboard').classList.contains('active')) {
@@ -241,7 +279,7 @@ export function renderDashboard() {
 
   const rate = totalInc > 0 ? ((balanceReal / totalInc) * 100).toFixed(1) : 0;
   document.getElementById('kpi-rate').innerHTML = `
-        ${rate}%
+        ${formatPercent(rate)}
         <div style="font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 5px;">
             ${formatBRL(balanceReal)}
         </div>
@@ -581,7 +619,7 @@ export function renderGoals() {
                 <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
                 <div class="goal-info">
                     <div><div class="goal-name">${g.name}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Sem prazo'}</div></div>
-                    <div style="font-weight:bold; color:var(--primary);">${pct}%</div>
+                    <div style="font-weight:bold; color:var(--primary);">${formatPercent(pct)}</div>
                 </div>
             </div>
             <div>
@@ -683,7 +721,7 @@ export function renderCards() {
             </div>
             <div style="margin-top:15px;">
                 <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:5px; opacity: 0.9;">
-                    <span>Fatura: ${pct.toFixed(0)}% do Limite</span>
+                    <span>Fatura: ${formatPercent(pct.toFixed(0))} do Limite</span>
                     <span>Disp: ${formatBRL(available)}</span>
                 </div>
                 <div class="progress-bg" style="background: rgba(255,255,255,0.2);">

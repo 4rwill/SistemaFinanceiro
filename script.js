@@ -40,6 +40,8 @@ import {
     updateSortIcons,
     scrollToAndHighlight,
     escapeHTML,
+    togglePrivacyMode,
+    setPrivacyBypass
 } from './js/view.js';
 
 // Permite que o Model acione feedback/cálculos sem importar a View/Controller
@@ -59,11 +61,11 @@ let selectedCardColor = '#111';
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
-window.onload = function() {
+window.onload = function () {
     // Garante templates básicos (modais + dashboard) antes de qualquer render/login UI
     ensureInitialTemplatesLoaded().then(() => {
         const statusText = document.getElementById('login-status');
-        if(statusText) statusText.innerText = "Conectando ao servidor...";
+        if (statusText) statusText.innerText = "Conectando ao servidor...";
 
         // Ouve se o usuário entrou ou saiu (observer vive no Model; UI continua aqui)
         startAuthObserver(async (user) => {
@@ -74,22 +76,22 @@ window.onload = function() {
                 if (loginScreen) loginScreen.style.display = 'none';
                 console.log("Logado como:", user.email);
 
-            // --- NOVO: PREENCHE O EMAIL NA TELA ---
-            const sideInfo = document.getElementById('sidebar-user-info');
-            if(sideInfo) {
-                sideInfo.style.display = 'flex'; // Usando flex para alinhar lado a lado
-                document.getElementById('sidebar-user-name').innerText = user.displayName || 'Usuário';
-                document.getElementById('sidebar-user-email').innerText = user.email;
-                document.getElementById('sidebar-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
-            }
+                // --- NOVO: PREENCHE O EMAIL NA TELA ---
+                const sideInfo = document.getElementById('sidebar-user-info');
+                if (sideInfo) {
+                    sideInfo.style.display = 'flex'; // Usando flex para alinhar lado a lado
+                    document.getElementById('sidebar-user-name').innerText = user.displayName || 'Usuário';
+                    document.getElementById('sidebar-user-email').innerText = user.email;
+                    document.getElementById('sidebar-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
+                }
 
-            const mobInfo = document.getElementById('mobile-user-info');
-            if(mobInfo) {
-                mobInfo.style.display = 'flex';
-                document.getElementById('mobile-user-name').innerText = user.displayName || 'Usuário';
-                document.getElementById('mobile-user-email').innerText = user.email;
-                document.getElementById('mobile-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
-            }
+                const mobInfo = document.getElementById('mobile-user-info');
+                if (mobInfo) {
+                    mobInfo.style.display = 'flex';
+                    document.getElementById('mobile-user-name').innerText = user.displayName || 'Usuário';
+                    document.getElementById('mobile-user-email').innerText = user.email;
+                    document.getElementById('mobile-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
+                }
 
                 await loadDataCloud();
                 // setupUI agora é async: garante que o template está no DOM antes de renderizar
@@ -100,7 +102,7 @@ window.onload = function() {
                 if (loginScreen) loginScreen.style.display = 'flex';
 
                 const statusText = document.getElementById('login-status');
-                if(statusText) statusText.innerText = "";
+                if (statusText) statusText.innerText = "";
             }
         });
     }).catch((e) => {
@@ -113,14 +115,14 @@ function switchView(viewId, btn) {
     // 1. Atualiza Menu Lateral
     document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.mobile-item').forEach(el => el.classList.remove('active'));
-    
-    if(btn) {
+
+    if (btn) {
         btn.classList.add('active');
     } else {
         const sideBtn = document.querySelector(`.nav-item[onclick*="'${viewId}'"]`);
-        if(sideBtn) sideBtn.classList.add('active');
+        if (sideBtn) sideBtn.classList.add('active');
     }
-    
+
     // 2. Atualiza Seções
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewId}`).classList.add('active');
@@ -141,22 +143,22 @@ function switchView(viewId, btn) {
         }
     }
 
-    if(viewId === 'monthly') {
+    if (viewId === 'monthly') {
         title.innerHTML = 'GESTÃO DE <span id="header-month-display">...</span>';
         selector.style.display = 'block';
         populateYearSelector(); // garante que o seletor de ano está sempre preenchido
         ensureViewTemplateLoaded('monthly').then(() => {
             renderMonthly({ viewState, updateCalculations });
         });
-    } 
+    }
     else if (viewId === 'dashboard') {
         title.innerText = "VISÃO GERAL";
         selector.style.display = 'none';
         ensureViewTemplateLoaded('dashboard').then(() => {
             renderDashboard();
         });
-    } 
-    else if (viewId === 'cards') { 
+    }
+    else if (viewId === 'cards') {
         title.innerText = "MEUS CARTÕES";
         selector.style.display = 'block';
         populateYearSelector(); // garante que o seletor de ano está sempre preenchido
@@ -164,7 +166,7 @@ function switchView(viewId, btn) {
             renderCards();
         });
     }
-    else { 
+    else {
         title.innerText = "METAS & SONHOS";
         selector.style.display = 'none';
         ensureViewTemplateLoaded('goals').then(() => {
@@ -174,11 +176,11 @@ function switchView(viewId, btn) {
 }
 
 function handleMonthChange() {
-    if(document.getElementById('view-cards').classList.contains('active')) {
+    if (document.getElementById('view-cards').classList.contains('active')) {
         ensureViewTemplateLoaded('cards').then(() => renderCards());
         return;
     }
-    if(document.getElementById('view-monthly').classList.contains('active')) {
+    if (document.getElementById('view-monthly').classList.contains('active')) {
         ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
     }
 }
@@ -187,25 +189,25 @@ function handleMonthChange() {
 function populateYearSelector() {
     const select = document.getElementById('year-select');
     if (!select) return;
-    
+
     const years = getAvailableYears();
     const currentVal = select.value;
     select.innerHTML = '';
-    
+
     years.forEach(y => {
         const opt = document.createElement('option');
         opt.value = y;
         opt.textContent = y;
         select.appendChild(opt);
     });
-    
+
     select.value = selectedYear;
 }
 
 function handleYearChange() {
     const select = document.getElementById('year-select');
     if (!select) return;
-    
+
     const newYear = Number(select.value);
     setSelectedYear(newYear);
 
@@ -221,11 +223,11 @@ function handleYearChange() {
     }
 
     // Atualiza a view ativa
-    if(document.getElementById('view-dashboard').classList.contains('active')) {
+    if (document.getElementById('view-dashboard').classList.contains('active')) {
         ensureViewTemplateLoaded('dashboard').then(() => renderDashboard());
-    } else if(document.getElementById('view-monthly').classList.contains('active')) {
+    } else if (document.getElementById('view-monthly').classList.contains('active')) {
         ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
-    } else if(document.getElementById('view-cards').classList.contains('active')) {
+    } else if (document.getElementById('view-cards').classList.contains('active')) {
         ensureViewTemplateLoaded('cards').then(() => renderCards());
     }
 }
@@ -252,7 +254,7 @@ function handleImport(input) {
         input.value = ''; return;
     }
     const reader = new FileReader();
-    reader.onload = async function(e) {
+    reader.onload = async function (e) {
         try {
             const parsed = JSON.parse(e.target.result);
             if (!parsed.months) throw new Error("Arquivo inválido");
@@ -305,7 +307,7 @@ function applySort(col) {
 function openTransactionModal(type, id = null) {
     const m = document.getElementById('month-select').value;
     const modal = document.getElementById('trans-modal-overlay');
-    
+
     document.getElementById('trans-id').value = '';
     document.getElementById('trans-desc').value = '';
     document.getElementById('trans-val').value = '';
@@ -313,19 +315,19 @@ function openTransactionModal(type, id = null) {
     document.getElementById('trans-paid').checked = false;
 
     document.querySelectorAll('.month-check input').forEach(cb => { cb.checked = false; });
-    
+
     const dateInput = document.getElementById('trans-date');
     const year = selectedYear;
-    const monthIndex = MONTHS.indexOf(m); 
+    const monthIndex = MONTHS.indexOf(m);
 
     const pad = (n) => n < 10 ? '0' + n : n;
     const minDate = `${year}-${pad(monthIndex + 1)}-01`;
-    const lastDayObj = new Date(year, monthIndex + 1, 0); 
+    const lastDayObj = new Date(year, monthIndex + 1, 0);
     const maxDate = lastDayObj.toISOString().split('T')[0];
 
     dateInput.min = minDate;
     dateInput.max = maxDate;
-    
+
     const hoje = new Date().toISOString().split('T')[0];
     if (hoje >= minDate && hoje <= maxDate) {
         dateInput.value = hoje;
@@ -335,14 +337,14 @@ function openTransactionModal(type, id = null) {
 
     document.getElementById('field-date').style.display = (type === 'variable') ? 'block' : 'none';
     document.getElementById('field-cat').style.display = (type === 'variable' || type === 'fixed') ? 'block' : 'none';
-    document.getElementById('field-method').style.display = (type === 'variable') ? 'block' : 'none'; 
+    document.getElementById('field-method').style.display = (type === 'variable') ? 'block' : 'none';
     document.getElementById('field-paid').style.display = (type === 'fixed') ? 'block' : 'none';
 
     if (type === 'variable' || type === 'fixed') {
         const cardContainer = document.getElementById('card-options-container');
-        if(cardContainer) {
-            cardContainer.innerHTML = ''; 
-            if(db.cards && db.cards.length > 0) {
+        if (cardContainer) {
+            cardContainer.innerHTML = '';
+            if (db.cards && db.cards.length > 0) {
                 db.cards.forEach(card => {
                     const label = document.createElement('label');
                     label.className = 'method-opt';
@@ -356,7 +358,7 @@ function openTransactionModal(type, id = null) {
         }
         document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
         const debitInput = document.querySelector('input[value="debit"]');
-        if(debitInput) {
+        if (debitInput) {
             debitInput.checked = true;
             debitInput.parentElement.classList.add('active');
         }
@@ -364,25 +366,25 @@ function openTransactionModal(type, id = null) {
 
     currentTransType = type;
     currentTransId = id;
-    originalDesc = null; 
+    originalDesc = null;
 
     if (type === 'fixed') {
         document.getElementById('field-months').style.display = 'block';
         if (id) {
             const currentItem = getMonths()[m][type].find(x => x.id === id);
-            if(currentItem) {
+            if (currentItem) {
                 originalDesc = currentItem.desc;
                 MONTHS.forEach(month => {
                     const exists = getMonths()[month].fixed.some(x => x.desc === originalDesc);
                     if (exists) {
                         const checkbox = document.querySelector(`.month-check input[value="${month}"]`);
-                        if(checkbox) checkbox.checked = true;
+                        if (checkbox) checkbox.checked = true;
                     }
                 });
             }
         } else {
             const checkbox = document.querySelector(`.month-check input[value="${m}"]`);
-            if(checkbox) checkbox.checked = true;
+            if (checkbox) checkbox.checked = true;
         }
     } else {
         document.getElementById('field-months').style.display = 'none';
@@ -406,19 +408,19 @@ function openTransactionModal(type, id = null) {
         if (item) {
             document.getElementById('trans-desc').value = item.desc;
             document.getElementById('trans-val').value = formatForInput(item.val);
-            
-            if(type === 'variable') {
-                if(item.date) dateInput.value = item.date;
+
+            if (type === 'variable') {
+                if (item.date) dateInput.value = item.date;
                 document.getElementById('trans-cat').value = item.cat;
                 const methodToSelect = item.method || 'debit';
                 const radioToCheck = document.querySelector(`input[name="trans-method"][value="${methodToSelect}"]`);
-                if(radioToCheck) {
+                if (radioToCheck) {
                     radioToCheck.checked = true;
                     document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
                     radioToCheck.parentElement.classList.add('active');
                 }
             }
-            if(type === 'fixed') {
+            if (type === 'fixed') {
                 document.getElementById('trans-paid').checked = item.paid;
             }
         }
@@ -428,7 +430,7 @@ function openTransactionModal(type, id = null) {
 
 function toggleMethodStyle(radio) {
     document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-    if(radio.checked) {
+    if (radio.checked) {
         radio.parentElement.classList.add('active');
     }
 }
@@ -441,16 +443,29 @@ function toggleAllMonths() {
     checkboxes.forEach(c => c.checked = !allChecked);
 }
 
+// --- NOVO: Atualizador Seguro de Views ---
+function refreshActiveViews() {
+    if (document.getElementById('view-dashboard').classList.contains('active')) {
+        renderDashboard();
+    } else if (document.getElementById('view-monthly').classList.contains('active')) {
+        renderMonthly({ viewState, updateCalculations });
+    } else if (document.getElementById('view-cards').classList.contains('active')) {
+        renderCards();
+    } else if (document.getElementById('view-goals').classList.contains('active')) {
+        renderGoals();
+    }
+}
+
 function saveTransactionForm() {
     const currentMonth = document.getElementById('month-select').value;
     const type = currentTransType;
     const desc = document.getElementById('trans-desc').value;
-    const val = parseCurrency(document.getElementById('trans-val').value);  
-    
-    const methodInput = document.querySelector('input[name="trans-method"]:checked');
-    const method = methodInput ? methodInput.value : 'debit'; 
+    const val = parseCurrency(document.getElementById('trans-val').value);
 
-    if(!desc || val <= 0) { alert('Preencha descrição e valor.'); return; }
+    const methodInput = document.querySelector('input[name="trans-method"]:checked');
+    const method = methodInput ? methodInput.value : 'debit';
+
+    if (!desc || val <= 0) { alert('Preencha descrição e valor.'); return; }
 
     let targetHighlightId = currentTransId; // <-- NOVO: Guarda o ID para o scroll
 
@@ -461,7 +476,7 @@ function saveTransactionForm() {
             const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
             const list = getMonths()[m].fixed;
             let idx = -1;
-            
+
             if (currentTransId && m === currentMonth) {
                 idx = list.findIndex(x => x.id === currentTransId);
             } else if (originalDesc) {
@@ -483,21 +498,21 @@ function saveTransactionForm() {
                 } else {
                     const newId = Date.now() + Math.random();
                     if (m === currentMonth) targetHighlightId = newId; // Salva o ID se for no mês atual
-                    
+
                     list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
                 }
             }
         });
     }
     else if (type === 'variable') {
-         if (currentTransId) {
+        if (currentTransId) {
             const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
-            if(idx > -1) {
+            if (idx > -1) {
                 getMonths()[currentMonth][type][idx].desc = desc;
                 getMonths()[currentMonth][type][idx].val = val;
                 getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
                 getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
-                getMonths()[currentMonth][type][idx].method = method; 
+                getMonths()[currentMonth][type][idx].method = method;
             }
         } else {
             targetHighlightId = Date.now() + Math.random();
@@ -507,7 +522,7 @@ function saveTransactionForm() {
                 val: val,
                 date: document.getElementById('trans-date').value,
                 cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                method: method 
+                method: method
             };
             getMonths()[currentMonth][type].push(newItem);
         }
@@ -515,7 +530,7 @@ function saveTransactionForm() {
     else if (type === 'income') {
         if (currentTransId) {
             const idx = getMonths()[currentMonth].income.findIndex(x => x.id === currentTransId);
-            if(idx > -1) {
+            if (idx > -1) {
                 getMonths()[currentMonth].income[idx].desc = desc;
                 getMonths()[currentMonth].income[idx].val = val;
             }
@@ -530,12 +545,11 @@ function saveTransactionForm() {
     }
 
     saveData();
-    if(document.getElementById('view-cards').classList.contains('active')) renderCards();
-    renderMonthly({ viewState, updateCalculations });
+    refreshActiveViews();
     closeTransactionModal();
 
     // --- NOVO: Chama o scroll depois de fechar o modal ---
-    if (targetHighlightId) {
+    if (targetHighlightId && document.getElementById('view-monthly').classList.contains('active')) {
         setTimeout(() => {
             scrollToAndHighlight(targetHighlightId, type, {
                 ensureSectionOpen: (t) => {
@@ -551,17 +565,17 @@ function saveTransactionForm() {
 }
 
 function delRow(month, type, idx) {
-    if(confirm('Excluir item?')) {
+    if (confirm('Excluir item?')) {
         getMonths()[month][type].splice(idx, 1);
         saveData();
-        renderMonthly({ viewState, updateCalculations });
+        refreshActiveViews();
     }
 }
 
 function toggleStatus(month, idx) {
     getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
     saveData();
-    renderMonthly({ viewState, updateCalculations });
+    refreshActiveViews();
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
@@ -570,45 +584,45 @@ function updateCalculations() {
     // Guarda contra meses inválidos (ex: durante a inicialização antes do setupUI)
     if (!currentMonthName || !MONTHS.includes(currentMonthName)) return;
     const currentIndex = MONTHS.indexOf(currentMonthName);
-    
+
     // Guarda crítico: se a tela mensal não estiver montada, não atualiza o DOM e não quebra a cadeia
     if (!document.getElementById('m-prev-balance')) return;
-    
+
     // 0. Pega o saldo acumulado histórico de todos os anos anteriores ao selecionado
     let previousBalanceReal = getAccumulatedBalanceUpToYear(selectedYear);
-    
+
     // 1. Calcula os meses anteriores do ANO ATUAL (apenas saldo REAL — baseado no que foi efetivamente pago)
     for (let i = 0; i < currentIndex; i++) {
         const m = MONTHS[i];
         const d = getMonths()[m];
-        
+
         const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
         const fixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-        
+
         const expVar = d.variable.reduce((a, b) => {
             if (!b.method || b.method === 'debit') return a + Number(b.val);
             return a;
         }, 0);
-        
+
         previousBalanceReal += (inc - (fixedPaid + expVar));
     }
 
     // 2. Calcula o mês atual
     const currentData = getMonths()[currentMonthName];
     const currentInc = currentData.income.reduce((a, b) => a + Number(b.val), 0);
-    
+
     // Filtra gastos fixos pagos vs totais
     const currentFixedPaid = currentData.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
     const currentFixedTotal = currentData.fixed.reduce((a, b) => a + Number(b.val), 0);
-    
+
     const currentVar = currentData.variable.reduce((a, b) => {
         if (!b.method || b.method === 'debit') return a + Number(b.val);
         return a;
     }, 0);
-    
+
     const currentExpPaid = currentFixedPaid + currentVar;
     const currentExpCommitted = currentFixedTotal + currentVar;
-    
+
     // 3. Resultados Finais
     // Saldo Real: baseado apenas no que foi efetivamente pago
     const totalBalanceReal = previousBalanceReal + currentInc - currentExpPaid;
@@ -618,9 +632,9 @@ function updateCalculations() {
     // 4. Atualiza a Tela Mensal
     document.getElementById('m-prev-balance').innerText = formatBRL(previousBalanceReal);
     document.getElementById('m-balance').innerText = formatBRL(totalBalanceReal);
-    
+
     const elCommitted = document.getElementById('m-committed-balance');
-    if(elCommitted) {
+    if (elCommitted) {
         elCommitted.innerText = formatBRL(totalBalanceCommitted);
         // Deixa vermelho se o comprometido ficar negativo, sênão fica dourado
         elCommitted.style.color = totalBalanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
@@ -628,8 +642,8 @@ function updateCalculations() {
 
     document.getElementById('m-inc').innerText = formatBRL(currentInc);
     // A despesa no canto superior direito mostra apenas o que JÁ FOI DEBITADO
-    document.getElementById('m-exp').innerText = formatBRL(currentExpPaid); 
-    
+    document.getElementById('m-exp').innerText = formatBRL(currentExpPaid);
+
     updateCategoryChart(currentData);
 }
 
@@ -651,15 +665,15 @@ function openGoalModal(id = null) {
             document.getElementById('goal-target').value = formatForInput(g.target);
             document.getElementById('goal-current').value = formatForInput(g.current);
             document.getElementById('goal-date').value = g.date || '';
-            if(g.icon) {
+            if (g.icon) {
                 selectedGoalIcon = g.icon;
                 document.querySelectorAll('.icon-option').forEach(e => {
                     e.classList.remove('active');
-                    if(e.innerHTML.includes(g.icon)) e.classList.add('active');
+                    if (e.innerHTML.includes(g.icon)) e.classList.add('active');
                 });
             }
         }
-    } else { document.getElementById('modal-title').innerText = "Nova Meta"; }  
+    } else { document.getElementById('modal-title').innerText = "Nova Meta"; }
     modal.classList.add('open');
 }
 function closeGoalModal() { document.getElementById('goal-modal-overlay').classList.remove('open'); }
@@ -673,9 +687,11 @@ function saveGoalForm() {
     const newGoal = { id: currentGoalId || Date.now(), name, target, current, date, icon: selectedGoalIcon };
     if (currentGoalId) { const idx = db.goals.findIndex(g => g.id === currentGoalId); if (idx > -1) db.goals[idx] = newGoal; }
     else db.goals.push(newGoal);
-    saveData(); renderGoals(); closeGoalModal();
+    saveData();
+    refreshActiveViews();
+    closeGoalModal();
 }
-function deleteGoal(id) { if(confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if(idx > -1) db.goals.splice(idx, 1); saveData(); renderGoals(); } }
+function deleteGoal(id) { if (confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if (idx > -1) { db.goals.splice(idx, 1); saveData(); refreshActiveViews(); } } }
 
 // --- MENU MOBILE ---
 function toggleMobileMenu() {
@@ -687,12 +703,12 @@ function closeMobileMenu() { document.getElementById('mobile-menu-overlay').clas
 
 // --- CARTÕES (Mantido com Lógica de Fatura Inteligente) ---
 function openCardModal(id = null) {
-    currentCardId = id; 
+    currentCardId = id;
     const modal = document.getElementById('card-modal-overlay');
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
-    selectCardColor('#111'); 
+    selectCardColor('#111');
     if (id) {
         const card = db.cards.find(c => c.id === id);
         if (card) {
@@ -707,37 +723,39 @@ function openCardModal(id = null) {
     modal.classList.add('open');
 }
 function closeCardModal() { document.getElementById('card-modal-overlay').classList.remove('open'); }
-function selectCardColor(c, el) { 
-    selectedCardColor = c; 
+function selectCardColor(c, el) {
+    selectedCardColor = c;
     document.querySelectorAll('.color-opt').forEach(el => { el.style.border = '2px solid transparent'; el.style.transform = 'scale(1)'; });
     document.querySelectorAll('.color-picker-wrapper').forEach(el => { el.style.border = '2px solid transparent'; el.style.transform = 'scale(1)'; });
-    if(el) { el.style.border = '2px solid white'; el.style.transform = 'scale(1.1)'; }
+    if (el) { el.style.border = '2px solid white'; el.style.transform = 'scale(1.1)'; }
 }
 function saveCardForm() {
     const name = document.getElementById('card-name').value;
     const limit = parseCurrency(document.getElementById('card-limit').value);
     const closing = document.getElementById('card-closing').value;
-    if(!name) return alert("Nome obrigatório");
+    if (!name) return alert("Nome obrigatório");
     const cardData = { name, limit, closing, color: selectedCardColor };
     if (currentCardId) { const idx = db.cards.findIndex(c => c.id === currentCardId); if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; }
     else { db.cards.push({ id: 'card_' + Date.now(), ...cardData }); }
-    saveData(); renderCards(); closeCardModal();
+    saveData();
+    refreshActiveViews();
+    closeCardModal();
 }
 function deleteCard(id) {
-    if(confirm("Tem certeza que deseja excluir este cartão?")) {
+    if (confirm("Tem certeza que deseja excluir este cartão?")) {
         const idx = db.cards.findIndex(c => c.id === id);
-        if(idx > -1) { db.cards.splice(idx, 1); saveData(); renderCards(); }
+        if (idx > -1) { db.cards.splice(idx, 1); saveData(); refreshActiveViews(); }
     }
 }
 
 function payInvoice(cardId, amount) {
-    if(amount <= 0) return alert("Fatura zerada!");
-    
+    if (amount <= 0) return alert("Fatura zerada!");
+
     // Pega o mês que está na tela (ex: Fevereiro)
     const currentMonth = document.getElementById('month-select').value;
-    
-    if(confirm(`Deseja lançar um pagamento de ${formatBRL(amount)}? Isso vai descontar do seu saldo.`)) {
-        
+
+    if (confirm(`Deseja lançar um pagamento de ${formatBRL(amount)}? Isso vai descontar do seu saldo.`)) {
+
         // Encontra o nome do cartão para ficar bonito no extrato
         const cardObj = db.cards.find(c => c.id === cardId);
         const cardName = cardObj ? cardObj.name : 'Cartão';
@@ -751,10 +769,9 @@ function payInvoice(cardId, amount) {
             cat: 'Pagamentos',
             method: 'debit' // Sai do débito (dinheiro vivo)
         });
-
         saveData();
-        renderMonthly({ viewState, updateCalculations }); // Atualiza a tabela de gastos
-        
+        refreshActiveViews(); // Atualiza a tela ativa de forma segura
+
         // Feedback visual
         alert("Pagamento lançado no fluxo de caixa!");
     }
@@ -765,7 +782,7 @@ function payInvoice(cardId, amount) {
 function toggleSectionBody(type, btn) {
     const body = document.getElementById(`body-${type}`);
     const icon = document.getElementById(`icon-${type}`);
-    
+
     // Toggle da classe 'open'
     if (body.classList.contains('open')) {
         body.classList.remove('open');
@@ -783,7 +800,7 @@ function toggleSectionBody(type, btn) {
             chartBtn.classList.remove('active');
         }
 
-        
+
     } else {
         body.classList.add('open');
         icon.className = 'fas fa-chevron-up'; // Ícone aponta pra cima (aberto)
@@ -805,10 +822,10 @@ function toggleSectionChart(type, btn) {
         if (!body.classList.contains('open')) {
             toggleSectionBody(type, iconBtn);
         }
-        
+
         chartArea.classList.add('show');
         btn.classList.add('active');
-        
+
         // 2. Desenha o gráfico imediatamente
         renderSectionChart(type);
     }
@@ -821,6 +838,8 @@ function generatePDF() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando Relatório...';
     btn.disabled = true;
 
+    setPrivacyBypass(true); // Garante que o PDF sempre saia com os valores reais
+
     try {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
@@ -832,7 +851,7 @@ function generatePDF() {
         // --- CÁLCULOS DO RESUMO (Com Histórico e Cartões) ---
         const currentIndex = MONTHS.indexOf(currentMonth);
         let previousBalanceReal = 0;
-        
+
         // Meses anteriores: apenas saldo REAL (baseado no que foi efetivamente pago)
         for (let i = 0; i < currentIndex; i++) {
             const m = MONTHS[i];
@@ -840,7 +859,7 @@ function generatePDF() {
             const pastInc = d.income.reduce((a, b) => a + Number(b.val), 0);
             const pastFixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
             const pastVar = d.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
-            
+
             previousBalanceReal += (pastInc - (pastFixedPaid + pastVar));
         }
 
@@ -848,10 +867,10 @@ function generatePDF() {
         const currentFixedPaid = data.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
         const currentFixedTotal = data.fixed.reduce((a, b) => a + Number(b.val), 0);
         const currentVar = data.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
-        
+
         const currentExpPaid = currentFixedPaid + currentVar;
         const currentExpCommitted = currentFixedTotal + currentVar;
-        
+
         const balanceReal = previousBalanceReal + currentInc - currentExpPaid;
 
         // ==========================================
@@ -865,7 +884,7 @@ function generatePDF() {
         // Nome do App (Dourado)
         doc.setFontSize(24);
         doc.setFont("helvetica", "bold");
-        doc.setTextColor(251, 191, 36); 
+        doc.setTextColor(251, 191, 36);
         doc.text("S.I.P Finance", 14, 20);
 
         // Subtítulo e Datas (Branco)
@@ -887,18 +906,18 @@ function generatePDF() {
                 formatBRL(balanceReal)
             ]],
             theme: 'grid',
-            headStyles: { 
+            headStyles: {
                 fillColor: [241, 245, 249], // Fundo cinza bem clarinho
                 textColor: [100, 116, 139], // Texto cinza chumbo
-                halign: 'center', 
+                halign: 'center',
                 fontSize: 10,
                 lineColor: [226, 232, 240], // Borda suave
                 lineWidth: 0.1
             },
-            bodyStyles: { 
-                halign: 'center', 
-                fontSize: 13, 
-                fontStyle: 'bold', 
+            bodyStyles: {
+                halign: 'center',
+                fontSize: 13,
+                fontStyle: 'bold',
                 textColor: [15, 23, 42],
                 lineColor: [226, 232, 240],
                 lineWidth: 0.1
@@ -916,16 +935,16 @@ function generatePDF() {
         doc.setFont("helvetica", "italic");
         doc.setTextColor(100, 116, 139);
         doc.text(`* Saldo Comprometido (Considerando contas pendentes do mês): ${formatBRL(previousBalanceReal + currentInc - currentExpCommitted)}`, 14, currentY);
-        
+
         currentY += 15;
 
         // --- 3. DESIGN DAS TABELAS DE DADOS ---
         const tableOptions = {
             theme: 'plain', // Tira o estilo pesado padrão
-            styles: { 
-                fontSize: 10, 
-                cellPadding: 4, 
-                lineColor: [226, 232, 240], 
+            styles: {
+                fontSize: 10,
+                cellPadding: 4,
+                lineColor: [226, 232, 240],
                 lineWidth: { bottom: 0.5 } // Apenas uma linha fina separando as linhas
             },
             margin: { left: 14, right: 14 }
@@ -950,9 +969,9 @@ function generatePDF() {
                 startY: currentY,
                 head: [['DESPESAS FIXAS', 'Categoria', 'Status', 'Valor']],
                 body: data.fixed.map(item => [
-                    item.desc, 
-                    item.cat || 'GERAL', 
-                    item.paid ? 'Pago' : 'Pendente', 
+                    item.desc,
+                    item.cat || 'GERAL',
+                    item.paid ? 'Pago' : 'Pendente',
                     formatBRL(item.val)
                 ]),
                 headStyles: { fillColor: [255, 255, 255], textColor: [15, 23, 42], fontStyle: 'bold', fontSize: 11 },
@@ -969,7 +988,7 @@ function generatePDF() {
                 head: [['GASTOS VARIÁVEIS', 'Data', 'Categoria', 'Valor']],
                 body: data.variable.map(item => [
                     item.desc,
-                    item.date ? new Date(item.date).toLocaleDateString('pt-BR', {timeZone:'UTC'}) : '-',
+                    item.date ? new Date(item.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '-',
                     item.cat || 'GERAL',
                     formatBRL(item.val)
                 ]),
@@ -987,14 +1006,10 @@ function generatePDF() {
         }
 
         // Salva
-        doc.save(`SIP_Finance_${mesCapitalizado}.pdf`);
+        doc.save(`Relatorio_Financeiro_${currentMonth}_${selectedYear}.pdf`);
 
-        // Devolve o botão ao normal
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-        
         const t = document.getElementById('toast');
-        if(t) {
+        if (t) {
             t.innerHTML = '<i class="fas fa-check-circle" style="color: var(--success);"></i> Relatório Gerado!';
             t.classList.add('show');
             setTimeout(() => t.classList.remove('show'), 2000);
@@ -1002,9 +1017,11 @@ function generatePDF() {
 
     } catch (error) {
         console.error("Erro ao gerar PDF:", error);
+        alert("Ocorreu um erro ao montar o relatório.");
+    } finally {
+        setPrivacyBypass(false); // Restaura o modo de privacidade da tela
         btn.innerHTML = originalText;
         btn.disabled = false;
-        alert("Ocorreu um erro ao montar o relatório.");
     }
 }
 
@@ -1015,7 +1032,7 @@ function generatePDF() {
 function openSearchModal() {
     document.getElementById('search-modal-overlay').classList.add('open');
     document.getElementById('global-search-input').value = '';
-    
+
     // Reseta o estado visual
     document.getElementById('search-results-container').innerHTML = `
         <div style="text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 0.95rem;">
@@ -1023,7 +1040,7 @@ function openSearchModal() {
             Digite algo para pesquisar em todos os meses.
         </div>
     `;
-    
+
     // Foca automaticamente no campo de texto para o usuário já sair digitando
     setTimeout(() => document.getElementById('global-search-input').focus(), 100);
 }
@@ -1035,7 +1052,7 @@ function closeSearchModal() {
 function performGlobalSearch() {
     const rawQuery = document.getElementById('global-search-input').value.toLowerCase().trim();
     const container = document.getElementById('search-results-container');
-    
+
     // Só pesquisa se tiver pelo menos 2 letras
     if (rawQuery.length < 2) {
         container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 0.9rem;">Digite pelo menos 2 letras...</div>';
@@ -1106,7 +1123,7 @@ function performGlobalSearch() {
         const catHtml = res.cat ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-tag"></i> ${res.cat}</span>` : '';
         const dateHtml = res.date ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-calendar-alt"></i> ${res.date}</span>` : '';
         const sign = res.isExpense ? '-' : '+';
-        
+
         const html = `
             <div class="search-result-item">
                 <div style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
@@ -1159,6 +1176,8 @@ window.closeTransactionModal = closeTransactionModal;
 window.saveTransactionForm = saveTransactionForm;
 window.delRow = delRow;
 window.toggleStatus = toggleStatus;
+window.togglePrivacyMode = togglePrivacyMode;
+window.refreshActiveViews = refreshActiveViews;
 window.toggleAllMonths = toggleAllMonths;
 window.toggleMethodStyle = toggleMethodStyle;
 
@@ -1190,12 +1209,12 @@ window.closeSearchModal = closeSearchModal;
 window.performGlobalSearch = performGlobalSearch;
 
 // --- CONTROLE DA LEGENDA CUSTOMIZADA ---
-window.toggleDataset = function(index) {
+window.toggleDataset = function (index) {
     if (!window.mainChartInst) return;
-    
+
     const chart = window.mainChartInst;
     const meta = chart.getDatasetMeta(index);
-    
+
     // Esconde ou mostra a barra no gráfico
     meta.hidden = meta.hidden === null ? !chart.data.datasets[index].hidden : null;
     chart.update();
