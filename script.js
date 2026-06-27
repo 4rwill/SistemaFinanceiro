@@ -762,12 +762,17 @@ function payInvoice(cardId, amount) {
         const cardObj = db.cards.find(c => c.id === cardId);
         const cardName = cardObj ? cardObj.name : 'Cartão';
 
+        // Gera data baseada no ano/mês da view atual
+        const monthIndex = MONTHS.indexOf(currentMonth);
+        const pad = n => n.toString().padStart(2, '0');
+        const dateStr = `${selectedYear}-${pad(monthIndex + 1)}-01`;
+
         // Cria o lançamento
         getMonths()[currentMonth].variable.push({
             id: Date.now(),
             desc: `Pagamento Fatura ${cardName}`,
             val: amount,
-            date: new Date().toISOString().split('T')[0], // Data de hoje
+            date: dateStr,
             cat: 'Pagamentos',
             method: 'debit' // Sai do débito (dinheiro vivo)
         });
