@@ -257,12 +257,14 @@ function handleImport(input) {
     reader.onload = async function (e) {
         try {
             const parsed = JSON.parse(e.target.result);
-            if (!parsed.months) throw new Error("Arquivo inválido");
+            if (!parsed.months && !parsed.years) throw new Error("Arquivo inválido");
 
-            // Garante que todos os meses existam no arquivo importado
-            MONTHS.forEach(m => {
-                if (!parsed.months[m]) parsed.months[m] = { fixed: [], variable: [], income: [] };
-            });
+            if (parsed.months) {
+                // Legado: Garante que todos os meses existam no formato antigo
+                MONTHS.forEach(m => {
+                    if (!parsed.months[m]) parsed.months[m] = { fixed: [], variable: [], income: [] };
+                });
+            }
             if (!parsed.goals) parsed.goals = [];
             if (!parsed.cards) parsed.cards = [];
 
