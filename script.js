@@ -1077,36 +1077,39 @@ function performGlobalSearch() {
 
     let results = [];
 
-    // Vasculha todos os meses do banco
-    MONTHS.forEach(m => {
-        const data = getMonths()[m];
-        const monthName = m.charAt(0).toUpperCase() + m.slice(1);
+    // Vasculha todos os anos e meses do banco
+    Object.keys(db.years).forEach(year => {
+        const yearMonths = db.years[year].months;
+        MONTHS.forEach(m => {
+            const data = yearMonths[m];
+            const monthName = `${m.charAt(0).toUpperCase() + m.slice(1)} ${year}`;
 
-        // Procura nas Receitas
-        data.income.forEach(item => {
-            const desc = removeAcentos(item.desc.toLowerCase());
-            if (desc.includes(query)) {
-                results.push({ month: monthName, type: 'Receita', desc: item.desc, cat: null, val: Number(item.val), color: 'var(--success)', isExpense: false });
-            }
-        });
+            // Procura nas Receitas
+            data.income.forEach(item => {
+                const desc = removeAcentos(item.desc.toLowerCase());
+                if (desc.includes(query)) {
+                    results.push({ month: monthName, type: 'Receita', desc: item.desc, cat: null, val: Number(item.val), color: 'var(--success)', isExpense: false });
+                }
+            });
 
-        // Procura nas Fixas
-        data.fixed.forEach(item => {
-            const desc = removeAcentos(item.desc.toLowerCase());
-            const cat = removeAcentos((item.cat || '').toLowerCase());
-            if (desc.includes(query) || cat.includes(query)) {
-                results.push({ month: monthName, type: 'Fixa', desc: item.desc, cat: item.cat, val: Number(item.val), color: 'var(--danger)', isExpense: true });
-            }
-        });
+            // Procura nas Fixas
+            data.fixed.forEach(item => {
+                const desc = removeAcentos(item.desc.toLowerCase());
+                const cat = removeAcentos((item.cat || '').toLowerCase());
+                if (desc.includes(query) || cat.includes(query)) {
+                    results.push({ month: monthName, type: 'Fixa', desc: item.desc, cat: item.cat, val: Number(item.val), color: 'var(--danger)', isExpense: true });
+                }
+            });
 
-        // Procura nas Variáveis
-        data.variable.forEach(item => {
-            const desc = removeAcentos(item.desc.toLowerCase());
-            const cat = removeAcentos((item.cat || '').toLowerCase());
-            if (desc.includes(query) || cat.includes(query)) {
-                const dateStr = item.date ? item.date.split('-').reverse().join('/') : '';
-                results.push({ month: monthName, type: 'Variável', desc: item.desc, cat: item.cat, val: Number(item.val), color: 'var(--danger)', date: dateStr, isExpense: true });
-            }
+            // Procura nas Variáveis
+            data.variable.forEach(item => {
+                const desc = removeAcentos(item.desc.toLowerCase());
+                const cat = removeAcentos((item.cat || '').toLowerCase());
+                if (desc.includes(query) || cat.includes(query)) {
+                    const dateStr = item.date ? item.date.split('-').reverse().join('/') : '';
+                    results.push({ month: monthName, type: 'Variável', desc: item.desc, cat: item.cat, val: Number(item.val), color: 'var(--danger)', date: dateStr, isExpense: true });
+                }
+            });
         });
     });
 
