@@ -1,0 +1,121 @@
+// cards-controller.js — Lógica de Cartões de Crédito e Faturas
+
+import { db, saveData, selectedYear, MONTHS } from './model.js';
+import { formatForInput, parseCurrency, formatBRL } from './view.js';
+
+// Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
+// usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
+// Assim evitamos dependências circulares estritas na fase de transição.
+
+let currentCardId = null;
+let selectedCardColor = '#111';
+
+export function openCardModal(id = null) {
+    currentCardId = id;
+    const modal = document.getElementById('card-modal-overlay');
+    document.getElementById('card-name').value = '';
+    document.getElementById('card-limit').value = '';
+    document.getElementById('card-closing').value = '';
+    selectCardColor('#111');
+    
+    if (id) {
+        const card = db.cards.find(c => c.id === id);
+        if (card) {
+            document.getElementById('card-name').value = card.name;
+            document.getElementById('card-limit').value = formatForInput(card.limit);
+            document.getElementById('card-closing').value = card.closing;
+            let colorBtn = document.querySelector(`.color-opt[style*="${card.color}"]`);
+            if (!colorBtn) { 
+                colorBtn = document.getElementById('custom-picker-btn'); 
+                colorBtn.querySelector('input').value = card.color; 
+            }
+            selectCardColor(card.color, colorBtn);
+        }
+    }
+    
+    modal.classList.add('open');
+}
+
+export function closeCardModal() { 
+    document.getElementById('card-modal-overlay').classList.remove('open'); 
+}
+
+export function selectCardColor(c, el) {
+    selectedCardColor = c;
+    document.querySelectorAll('.color-opt').forEach(el => { 
+        el.style.border = '2px solid transparent'; 
+        el.style.transform = 'scale(1)'; 
+    });
+    document.querySelectorAll('.color-picker-wrapper').forEach(el => { 
+        el.style.border = '2px solid transparent'; 
+        el.style.transform = 'scale(1)'; 
+    });
+    if (el) { 
+        el.style.border = '2px solid white'; 
+        el.style.transform = 'scale(1.1)'; 
+    }
+}
+
+export async function saveCardForm() {
+    const name = document.getElementById('card-name').value.trim();
+    const limit = parseCurrency(document.getElementById('card-limit').value);
+    const closing = document.getElementById('card-closing').value || 31;
+    
+    if (!name) {
+        alert("O nome do cartão é obrigatório.");
+        return;
+    }
+    
+    const cardData = { name, limit, closing, color: selectedCardColor };
+    
+    if (currentCardId) { 
+        const idx = db.cards.findIndex(c => c.id === currentCardId); 
+        if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; 
+    } else { 
+        db.cards.push({ id: 'card_' + Date.now(), ...cardData }); 
+    }
+    
+    await saveData();
+    closeCardModal();
+    if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+}
+
+export async function deleteCard(id) {
+    if (confirm("Excluir cartão? Isso não afeta as transações lançadas.")) {
+        const idx = db.cards.findIndex(c => c.id === id);
+        if (idx > -1) { 
+            db.cards.splice(idx, 1); 
+            await saveData(); 
+            if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews(); 
+        }
+    }
+}
+
+export async function payInvoice(cardId, amount) {
+    if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
+        const cardObj = db.cards.find(c => c.id === cardId);
+        const cardName = cardObj ? cardObj.name : 'Cartão';
+        
+        const dateObj = new Date();
+        const strDate = dateObj.toISOString().split('T')[0];
+
+        // Certifica-se que está inserindo no ano e mês correntes da view,
+        // mas marcando a transação como 'Hoje'
+        const activeMonthIndex = MONTHS.findIndex(
+            m => document.getElementById('month-select').value === m
+        );
+        const activeMonth = activeMonthIndex > -1 ? MONTHS[activeMonthIndex] : MONTHS[dateObj.getMonth()];
+
+        db.years[selectedYear].months[activeMonth].variable.push({
+            id: Date.now(),
+            desc: `Pagamento Fatura ${cardName}`,
+            val: amount,
+            date: strDate,
+            cat: 'Cartão de Crédito',
+            method: 'debit'
+        });
+
+        await saveData();
+        if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+    }
+}

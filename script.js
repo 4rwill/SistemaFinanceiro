@@ -46,6 +46,7 @@ import {
 
 import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
+import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
 
 // Permite que o Model acione feedback/cálculos sem importar a View/Controller
 setModelHooks({ showToast, updateCalculations });
@@ -705,87 +706,6 @@ function toggleMobileMenu() {
     else menu.classList.add('open');
 }
 function closeMobileMenu() { document.getElementById('mobile-menu-overlay').classList.remove('open'); }
-
-// --- CARTÕES (Mantido com Lógica de Fatura Inteligente) ---
-function openCardModal(id = null) {
-    currentCardId = id;
-    const modal = document.getElementById('card-modal-overlay');
-    document.getElementById('card-name').value = '';
-    document.getElementById('card-limit').value = '';
-    document.getElementById('card-closing').value = '';
-    selectCardColor('#111');
-    if (id) {
-        const card = db.cards.find(c => c.id === id);
-        if (card) {
-            document.getElementById('card-name').value = card.name;
-            document.getElementById('card-limit').value = formatForInput(card.limit);
-            document.getElementById('card-closing').value = card.closing;
-            let colorBtn = document.querySelector(`.color-opt[style*="${card.color}"]`);
-            if (!colorBtn) { colorBtn = document.getElementById('custom-picker-btn'); colorBtn.querySelector('input').value = card.color; }
-            selectCardColor(card.color, colorBtn);
-        }
-    }
-    modal.classList.add('open');
-}
-function closeCardModal() { document.getElementById('card-modal-overlay').classList.remove('open'); }
-function selectCardColor(c, el) {
-    selectedCardColor = c;
-    document.querySelectorAll('.color-opt').forEach(el => { el.style.border = '2px solid transparent'; el.style.transform = 'scale(1)'; });
-    document.querySelectorAll('.color-picker-wrapper').forEach(el => { el.style.border = '2px solid transparent'; el.style.transform = 'scale(1)'; });
-    if (el) { el.style.border = '2px solid white'; el.style.transform = 'scale(1.1)'; }
-}
-function saveCardForm() {
-    const name = document.getElementById('card-name').value;
-    const limit = parseCurrency(document.getElementById('card-limit').value);
-    const closing = document.getElementById('card-closing').value;
-    if (!name) return alert("Nome obrigatório");
-    const cardData = { name, limit, closing, color: selectedCardColor };
-    if (currentCardId) { const idx = db.cards.findIndex(c => c.id === currentCardId); if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; }
-    else { db.cards.push({ id: 'card_' + Date.now(), ...cardData }); }
-    saveData();
-    refreshActiveViews();
-    closeCardModal();
-}
-function deleteCard(id) {
-    if (confirm("Tem certeza que deseja excluir este cartão?")) {
-        const idx = db.cards.findIndex(c => c.id === id);
-        if (idx > -1) { db.cards.splice(idx, 1); saveData(); refreshActiveViews(); }
-    }
-}
-
-function payInvoice(cardId, amount) {
-    if (amount <= 0) return alert("Fatura zerada!");
-
-    // Pega o mês que está na tela (ex: Fevereiro)
-    const currentMonth = document.getElementById('month-select').value;
-
-    if (confirm(`Deseja lançar um pagamento de ${formatBRL(amount)}? Isso vai descontar do seu saldo.`)) {
-
-        // Encontra o nome do cartão para ficar bonito no extrato
-        const cardObj = db.cards.find(c => c.id === cardId);
-        const cardName = cardObj ? cardObj.name : 'Cartão';
-
-        // Gera data baseada no ano/mês da view atual
-        const monthIndex = MONTHS.indexOf(currentMonth);
-        const pad = n => n.toString().padStart(2, '0');
-        const dateStr = `${selectedYear}-${pad(monthIndex + 1)}-01`;
-
-        // Cria o lançamento
-        getMonths()[currentMonth].variable.push({
-            id: Date.now(),
-            desc: `Pagamento Fatura ${cardName}`,
-            val: amount,
-            date: dateStr,
-            cat: 'Pagamentos',
-            method: 'debit' // Sai do débito (dinheiro vivo)
-        });
-        saveData();
-        refreshActiveViews(); // Atualiza a tela ativa de forma segura
-
-        // Feedback visual
-        alert("Pagamento lançado no fluxo de caixa!");
-    }
-}
 
 // --- LÓGICA DE UI (EXPANDIR/MINIMIZAR) ---
 
