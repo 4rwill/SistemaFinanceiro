@@ -47,6 +47,7 @@ import {
 import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
+import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
 
 // Permite que o Model acione feedback/cálculos sem importar a View/Controller
 setModelHooks({ showToast, updateCalculations });
@@ -57,11 +58,7 @@ let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 // Variáveis Globais de Controle dos Modais
 let currentTransId = null;
 let currentTransType = null;
-let currentCardId = null;
-let currentGoalId = null;
-let selectedGoalIcon = 'fa-bullseye';
 let originalDesc = null;
-let selectedCardColor = '#111';
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
@@ -653,51 +650,7 @@ function updateCalculations() {
     updateCategoryChart(currentData);
 }
 
-function openGoalModal(id = null) {
-    const modal = document.getElementById('goal-modal-overlay');
-    document.getElementById('goal-name').value = '';
-    document.getElementById('goal-target').value = '';
-    document.getElementById('goal-current').value = '';
-    document.getElementById('goal-date').value = '';
-    selectedGoalIcon = 'fa-bullseye';
-    document.querySelectorAll('.icon-option').forEach(e => e.classList.remove('active'));
-    document.querySelectorAll('.icon-option')[0].classList.add('active');
-    currentGoalId = id;
-    if (id) {
-        const g = db.goals.find(x => x.id === id);
-        if (g) {
-            document.getElementById('modal-title').innerText = "Editar Meta";
-            document.getElementById('goal-name').value = g.name;
-            document.getElementById('goal-target').value = formatForInput(g.target);
-            document.getElementById('goal-current').value = formatForInput(g.current);
-            document.getElementById('goal-date').value = g.date || '';
-            if (g.icon) {
-                selectedGoalIcon = g.icon;
-                document.querySelectorAll('.icon-option').forEach(e => {
-                    e.classList.remove('active');
-                    if (e.innerHTML.includes(g.icon)) e.classList.add('active');
-                });
-            }
-        }
-    } else { document.getElementById('modal-title').innerText = "Nova Meta"; }
-    modal.classList.add('open');
-}
-function closeGoalModal() { document.getElementById('goal-modal-overlay').classList.remove('open'); }
-function selectIcon(el, icon) { selectedGoalIcon = icon; document.querySelectorAll('.icon-option').forEach(e => e.classList.remove('active')); el.classList.add('active'); }
-function saveGoalForm() {
-    const name = document.getElementById('goal-name').value;
-    const target = parseCurrency(document.getElementById('goal-target').value);
-    const current = parseCurrency(document.getElementById('goal-current').value);
-    const date = document.getElementById('goal-date').value;
-    if (!name || target <= 0) { alert("Preencha corretamente."); return; }
-    const newGoal = { id: currentGoalId || Date.now(), name, target, current, date, icon: selectedGoalIcon };
-    if (currentGoalId) { const idx = db.goals.findIndex(g => g.id === currentGoalId); if (idx > -1) db.goals[idx] = newGoal; }
-    else db.goals.push(newGoal);
-    saveData();
-    refreshActiveViews();
-    closeGoalModal();
-}
-function deleteGoal(id) { if (confirm("Excluir meta?")) { const idx = db.goals.findIndex(g => g.id === id); if (idx > -1) { db.goals.splice(idx, 1); saveData(); refreshActiveViews(); } } }
+// Funções de Metas (Goals) extraídas para js/goals-controller.js
 
 // --- MENU MOBILE ---
 function toggleMobileMenu() {
