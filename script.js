@@ -48,6 +48,7 @@ import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
+import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, delRow, toggleStatus } from './js/transactions.js';
 
 // Permite que o Model acione feedback/cálculos sem importar a View/Controller
 setModelHooks({ showToast, updateCalculations });
@@ -55,10 +56,7 @@ setModelHooks({ showToast, updateCalculations });
 // Estado Visual (Filtros e Ordenação)
 let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
-// Variáveis Globais de Controle dos Modais
-let currentTransId = null;
-let currentTransType = null;
-let originalDesc = null;
+// Variáveis Globais de Controle (movidas para seus respectivos controladores)
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
@@ -306,145 +304,8 @@ function applySort(col) {
 }
 
 
-// --- MODAL DE TRANSAÇÕES (Mantido COMPLETO) ---
-function openTransactionModal(type, id = null) {
-    const m = document.getElementById('month-select').value;
-    const modal = document.getElementById('trans-modal-overlay');
-
-    document.getElementById('trans-id').value = '';
-    document.getElementById('trans-desc').value = '';
-    document.getElementById('trans-val').value = '';
-    document.getElementById('trans-cat').value = '';
-    document.getElementById('trans-paid').checked = false;
-
-    document.querySelectorAll('.month-check input').forEach(cb => { cb.checked = false; });
-
-    const dateInput = document.getElementById('trans-date');
-    const year = selectedYear;
-    const monthIndex = MONTHS.indexOf(m);
-
-    const pad = (n) => n < 10 ? '0' + n : n;
-    const minDate = `${year}-${pad(monthIndex + 1)}-01`;
-    const lastDayObj = new Date(year, monthIndex + 1, 0);
-    const maxDate = lastDayObj.toISOString().split('T')[0];
-
-    dateInput.min = minDate;
-    dateInput.max = maxDate;
-
-    const hoje = new Date().toISOString().split('T')[0];
-    if (hoje >= minDate && hoje <= maxDate) {
-        dateInput.value = hoje;
-    } else {
-        dateInput.value = minDate;
-    }
-
-    document.getElementById('field-date').style.display = (type === 'variable') ? 'block' : 'none';
-    document.getElementById('field-cat').style.display = (type === 'variable' || type === 'fixed') ? 'block' : 'none';
-    document.getElementById('field-method').style.display = (type === 'variable') ? 'block' : 'none';
-    document.getElementById('field-paid').style.display = (type === 'fixed') ? 'block' : 'none';
-
-    if (type === 'variable' || type === 'fixed') {
-        const cardContainer = document.getElementById('card-options-container');
-        if (cardContainer) {
-            cardContainer.innerHTML = '';
-            if (db.cards && db.cards.length > 0) {
-                db.cards.forEach(card => {
-                    const label = document.createElement('label');
-                    label.className = 'method-opt';
-                    label.innerHTML = `
-                        <input type="radio" name="trans-method" value="${card.id}" onchange="toggleMethodStyle(this)">
-                        <i class="fas fa-credit-card" style="color:${card.color}"></i> ${card.name}
-                    `;
-                    cardContainer.appendChild(label);
-                });
-            }
-        }
-        document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-        const debitInput = document.querySelector('input[value="debit"]');
-        if (debitInput) {
-            debitInput.checked = true;
-            debitInput.parentElement.classList.add('active');
-        }
-    }
-
-    currentTransType = type;
-    currentTransId = id;
-    originalDesc = null;
-
-    if (type === 'fixed') {
-        document.getElementById('field-months').style.display = 'block';
-        if (id) {
-            const currentItem = getMonths()[m][type].find(x => x.id === id);
-            if (currentItem) {
-                originalDesc = currentItem.desc;
-                MONTHS.forEach(month => {
-                    const exists = getMonths()[month].fixed.some(x => x.desc === originalDesc);
-                    if (exists) {
-                        const checkbox = document.querySelector(`.month-check input[value="${month}"]`);
-                        if (checkbox) checkbox.checked = true;
-                    }
-                });
-            }
-        } else {
-            const checkbox = document.querySelector(`.month-check input[value="${m}"]`);
-            if (checkbox) checkbox.checked = true;
-        }
-    } else {
-        document.getElementById('field-months').style.display = 'none';
-    }
-
-    if (type === 'variable' || type === 'fixed') {
-        // Tenta achar a categoria se estivermos editando um item existente
-        const itemAtual = id ? getMonths()[m][type].find(x => x.id === id) : null;
-        renderCategoryChips(itemAtual ? itemAtual.cat : null);
-    }
-
-    const titles = { fixed: 'Nova Despesa Fixa', variable: 'Novo Gasto Variável', income: 'Nova Entrada' };
-    document.getElementById('trans-modal-title').innerText = id ? 'Editar Transação' : titles[type];
-
-    const placeholders = { fixed: 'Ex: Conta de Luz', variable: 'Ex: Supermercado', income: 'Ex: Salário' };
-    document.getElementById('trans-desc').placeholder = placeholders[type];
-
-    if (id) {
-        // Correção para achar ID também no Income
-        const item = getMonths()[m][type].find(x => x.id === id);
-        if (item) {
-            document.getElementById('trans-desc').value = item.desc;
-            document.getElementById('trans-val').value = formatForInput(item.val);
-
-            if (type === 'variable') {
-                if (item.date) dateInput.value = item.date;
-                document.getElementById('trans-cat').value = item.cat;
-                const methodToSelect = item.method || 'debit';
-                const radioToCheck = document.querySelector(`input[name="trans-method"][value="${methodToSelect}"]`);
-                if (radioToCheck) {
-                    radioToCheck.checked = true;
-                    document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-                    radioToCheck.parentElement.classList.add('active');
-                }
-            }
-            if (type === 'fixed') {
-                document.getElementById('trans-paid').checked = item.paid;
-            }
-        }
-    }
-    modal.classList.add('open');
-}
-
-function toggleMethodStyle(radio) {
-    document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-    if (radio.checked) {
-        radio.parentElement.classList.add('active');
-    }
-}
-function closeTransactionModal() {
-    document.getElementById('trans-modal-overlay').classList.remove('open');
-}
-function toggleAllMonths() {
-    const checkboxes = document.querySelectorAll('.month-check input');
-    const allChecked = Array.from(checkboxes).every(c => c.checked);
-    checkboxes.forEach(c => c.checked = !allChecked);
-}
+// --- MODAL // --- TRANSAÇÕES ---
+// Funções extraídas para js/transactions.js
 
 // --- NOVO: Atualizador Seguro de Views ---
 function refreshActiveViews() {
@@ -457,128 +318,6 @@ function refreshActiveViews() {
     } else if (document.getElementById('view-goals').classList.contains('active')) {
         renderGoals();
     }
-}
-
-function saveTransactionForm() {
-    const currentMonth = document.getElementById('month-select').value;
-    const type = currentTransType;
-    const desc = document.getElementById('trans-desc').value;
-    const val = parseCurrency(document.getElementById('trans-val').value);
-
-    const methodInput = document.querySelector('input[name="trans-method"]:checked');
-    const method = methodInput ? methodInput.value : 'debit';
-
-    if (!desc || val <= 0) { alert('Preencha descrição e valor.'); return; }
-
-    let targetHighlightId = currentTransId; // <-- NOVO: Guarda o ID para o scroll
-
-    if (type === 'fixed') {
-        const isPaidInput = document.getElementById('trans-paid').checked;
-
-        MONTHS.forEach(m => {
-            const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
-            const list = getMonths()[m].fixed;
-            let idx = -1;
-
-            if (currentTransId && m === currentMonth) {
-                idx = list.findIndex(x => x.id === currentTransId);
-            } else if (originalDesc) {
-                idx = list.findIndex(x => x.desc === originalDesc);
-            }
-
-            if (isChecked) {
-                const catValue = (document.getElementById('trans-cat').value || 'CONTAS').toUpperCase().trim();
-                const statusPago = (m === currentMonth) ? isPaidInput : false;
-
-                if (idx > -1) {
-                    list[idx].desc = desc;
-                    list[idx].val = val;
-                    list[idx].cat = catValue;
-                    if (m === currentMonth) {
-                        list[idx].paid = isPaidInput;
-                        targetHighlightId = list[idx].id; // Atualiza ID se editou no mês atual
-                    }
-                } else {
-                    const newId = Date.now() + Math.random();
-                    if (m === currentMonth) targetHighlightId = newId; // Salva o ID se for no mês atual
-
-                    list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
-                }
-            }
-        });
-    }
-    else if (type === 'variable') {
-        if (currentTransId) {
-            const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
-            if (idx > -1) {
-                getMonths()[currentMonth][type][idx].desc = desc;
-                getMonths()[currentMonth][type][idx].val = val;
-                getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
-                getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
-                getMonths()[currentMonth][type][idx].method = method;
-            }
-        } else {
-            targetHighlightId = Date.now() + Math.random();
-            const newItem = {
-                id: targetHighlightId,
-                desc: desc,
-                val: val,
-                date: document.getElementById('trans-date').value,
-                cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                method: method
-            };
-            getMonths()[currentMonth][type].push(newItem);
-        }
-    }
-    else if (type === 'income') {
-        if (currentTransId) {
-            const idx = getMonths()[currentMonth].income.findIndex(x => x.id === currentTransId);
-            if (idx > -1) {
-                getMonths()[currentMonth].income[idx].desc = desc;
-                getMonths()[currentMonth].income[idx].val = val;
-            }
-        } else {
-            targetHighlightId = Date.now() + Math.random();
-            getMonths()[currentMonth].income.push({
-                id: targetHighlightId,
-                desc: desc,
-                val: val
-            });
-        }
-    }
-
-    saveData();
-    refreshActiveViews();
-    closeTransactionModal();
-
-    // --- NOVO: Chama o scroll depois de fechar o modal ---
-    if (targetHighlightId && document.getElementById('view-monthly').classList.contains('active')) {
-        setTimeout(() => {
-            scrollToAndHighlight(targetHighlightId, type, {
-                ensureSectionOpen: (t) => {
-                    const bodySection = document.getElementById(`body-${t}`);
-                    const iconBtn = document.getElementById(`icon-${t}`);
-                    if (bodySection && !bodySection.classList.contains('open') && iconBtn?.parentElement) {
-                        toggleSectionBody(t, iconBtn.parentElement);
-                    }
-                }
-            });
-        }, 300); // 300ms dá tempo do modal sumir e o HTML atualizar na tela
-    }
-}
-
-function delRow(month, type, idx) {
-    if (confirm('Excluir item?')) {
-        getMonths()[month][type].splice(idx, 1);
-        saveData();
-        refreshActiveViews();
-    }
-}
-
-function toggleStatus(month, idx) {
-    getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
-    saveData();
-    refreshActiveViews();
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
