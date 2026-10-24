@@ -7,6 +7,12 @@ const splashMarkup=root.innerHTML;
 function loadingScreen(){root.hidden=false;root.innerHTML=splashMarkup;}
 let licenseStop, roleStop, session = 0, user = null, role = null, loaded = false, opening = false;
 let callbacks, mode = 'gate', clientsExpanded = false, activityExpanded = true;
+let signupProfileReady=null;
+function readName(id){
+  const name=document.getElementById(id).value.trim().replace(/\s+/g,' ');
+  if(!name||name.length>120)throw Error('Informe seu nome com até 120 caracteres.');
+  return name;
+}
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button = (id, title, primary = false) => `<button id="${id}" class="${primary ? 'primary' : ''}">${title}</button>`;
 function bind(id, fn) { document.getElementById(id)?.addEventListener('click', () => action(fn)); }
@@ -110,8 +116,9 @@ window.addEventListener('popstate', () => {
 });
 function signupScreen(prefill = '') {
   mode='gate'; clearTools();
-  show('Crie sua conta', `<p>Cadastre seu e-mail e escolha uma senha para começar.</p>
+  show('Crie sua conta', `<p>Informe seu nome, cadastre seu e-mail e escolha uma senha para começar.</p>
     <form id="signup-form" class="auth-form">
+      <label for="signup-name">Nome</label><input id="signup-name" type="text" autocomplete="name" maxlength="120" required>
       <label for="signup-email">E-mail</label><input id="signup-email" type="email" autocomplete="email" value="${esc(prefill)}" required>
       <label for="signup-password">Senha</label><input id="signup-password" type="password" autocomplete="new-password" minlength="6" aria-describedby="password-hint" required>
       <p class="auth-hint" id="password-hint">Use pelo menos 6 caracteres.</p>
@@ -125,7 +132,14 @@ function signupScreen(prefill = '') {
       const value = document.getElementById('signup-password').value;
       if (value !== document.getElementById('signup-confirm').value) throw Error('As senhas não coincidem. Confira a confirmação.');
       const address = document.getElementById('signup-email').value.trim();
-      const result = await F.createUserWithEmailAndPassword(F.auth, address, value);
+      const name=readName('signup-name');
+      let resolveProfile;
+      signupProfileReady=new Promise(resolve=>{resolveProfile=resolve;});
+      try {
+        const result = await F.createUserWithEmailAndPassword(F.auth, address, value);
+        try{await F.updateProfile(result.user,{displayName:name});}
+        catch{throw Error('Sua conta foi criada, mas o nome não foi salvo. Atualize o nome em Minha conta.');}
+      } finally {resolveProfile();signupProfileReady=null;}
       message('Conta criada. Aguarde a liberação do vendedor ou use seu código de ativação.');
     });
   };
@@ -144,6 +158,7 @@ function recoveryScreen(prefill = '') {
 const email=()=>document.getElementById('access-email')?.value.trim();
 const password=()=>document.getElementById('access-password')?.value;
 async function syncProfile() {
+  if(signupProfileReady)await signupProfileReady;
   await F.reload(user); await user.getIdToken(true);
   const ref=F.doc(F.db,'accessProfiles',user.uid), snap=await F.getDoc(ref);
   await F.setDoc(ref,{ displayName:(user.displayName || user.email?.split('@')[0] || 'Cliente').slice(0,120), email:user.email,
@@ -177,8 +192,15 @@ async function demo() {
 function account() {
   root.hidden=false;
   show('Minha conta',`<p>${esc(user?.email)}</p>
+    <form id="profile-form" class="auth-form"><label for="profile-name">Nome</label><input id="profile-name" type="text" autocomplete="name" maxlength="120" value="${esc(user?.displayName||'')}" required><button type="submit">Salvar nome</button></form>
     <label for="new-password">Associar senha à conta atual</label><input id="new-password" type="password" minlength="6" autocomplete="new-password" placeholder="No mínimo 6 caracteres">
     ${button('link-password','Definir senha')}${button('back','Voltar')}${button('exit','Sair da conta')}`);
+  document.getElementById('profile-form').onsubmit=event=>{event.preventDefault();action(async()=>{
+    const name=readName('profile-name');
+    await F.updateProfile(user,{displayName:name});await syncProfile();
+    for(const prefix of ['sidebar','mobile']){const label=document.getElementById(`${prefix}-user-name`);if(label)label.textContent=name;}
+    message('Nome atualizado.');
+  });};
   bind('link-password',async()=>{
     const value=document.getElementById('new-password').value;
     if(value.length<6) throw Error('Use pelo menos 6 caracteres.');
@@ -236,7 +258,7 @@ async function admin() {
     const filter=document.getElementById('admin-status').value;
     const list=clients.filter(r=>(filter==='all'||(r.status||'pending')===filter)&&`${r.email||''} ${r.displayName||''} ${r.uid}`.toLowerCase().includes(term));
     document.getElementById('admin-count').textContent=`${list.length} de ${clients.length}`;
-    document.getElementById('admin-list').innerHTML=`<div class="admin-table-wrap"><table><thead><tr><th>Cliente</th><th>Status</th><th>Ação</th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cliente">${esc(r.displayName||'Conta')}<br>${esc(r.email||'')}<br><small>${esc(r.uid)}</small></td><td data-label="Status"><span class="license-badge ${r.status==='active'?'active':r.status==='blocked'?'blocked':'pending'}">${r.status==='active'?'Liberado':r.status==='blocked'?'Bloqueado':'Pendente'}</span></td><td data-label="Ação"><button data-uid="${esc(r.uid)}" data-status="${r.status==='active'?'blocked':'active'}">${r.status==='active'?'Bloquear':r.status==='blocked'?'Reativar':'Liberar'}</button><button type="button" data-reset-uid="${esc(r.uid)}">Redefinir senha</button></td></tr>`).join('')}</tbody></table>${list.length?'':'<p>Nenhuma conta encontrada. O cliente deve criar uma conta ou entrar no sistema primeiro.</p>'}</div>`;
+    document.getElementById('admin-list').innerHTML=`<div class="admin-table-wrap"><table><thead><tr><th>Cliente</th><th>Status</th><th>Ação</th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cliente">${esc(r.displayName||'Conta')}<br>${esc(r.email||'')}<br><small>${esc(r.uid)}</small></td><td data-label="Status"><span class="license-badge ${r.status==='active'?'active':r.status==='blocked'?'blocked':'pending'}">${r.status==='active'?'Liberado':r.status==='blocked'?'Bloqueado':'Pendente'}</span></td><td data-label="Ação"><div class="client-actions"><button data-uid="${esc(r.uid)}" data-status="${r.status==='active'?'blocked':'active'}">${r.status==='active'?'Bloquear':r.status==='blocked'?'Reativar':'Liberar'}</button><button type="button" data-reset-uid="${esc(r.uid)}">Redefinir senha</button></div></td></tr>`).join('')}</tbody></table>${list.length?'':'<p>Nenhuma conta encontrada. O cliente deve criar uma conta ou entrar no sistema primeiro.</p>'}</div>`;
     root.querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>{
       const uid=b.dataset.uid,status=b.dataset.status,label=b.textContent;
       b.parentElement.innerHTML=`<div class="license-confirm"><span>Confirmar ${esc(label.toLowerCase())}?</span><button id="confirm-license">Confirmar</button><button id="cancel-license">Cancelar</button></div>`;
@@ -244,7 +266,7 @@ async function admin() {
       bind('confirm-license',async()=>{await changeLicense(uid,status);await admin();message('Acesso atualizado.');});
     });
     root.querySelectorAll('[data-reset-uid]').forEach(b=>b.onclick=()=>{
-      const uid=b.dataset.resetUid;b.textContent='Confirmar senha a123456';
+      const uid=b.dataset.resetUid;b.textContent='Confirmar redefinição';
       b.onclick=()=>action(async()=>{
         const token=await user.getIdToken();
         const response=await fetch('/.netlify/functions/reset-client-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({targetUid:uid})});

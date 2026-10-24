@@ -65,6 +65,8 @@ body:has(#access-root:not([hidden])) { overflow:hidden !important; }
 .admin-shell h2 { margin:24px 0 12px; }
 .admin-history-item { padding:14px 0; border-bottom:1px solid #334155; line-height:1.6; overflow-wrap:anywhere; }
 .admin-shell td small { display:inline-block; max-width:100%; }
+.client-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:flex-start; }
+.admin-shell .client-actions button { max-width:100%; margin:0; white-space:normal; overflow-wrap:anywhere; }
 .license-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .license-confirm span { flex-basis:100%; }
 .access-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
