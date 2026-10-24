@@ -28,7 +28,6 @@ export function activationService(F) {
     },
     async redeem(raw) {
       const user=current();
-      if(!user.emailVerified)throw Error('Verifique seu e-mail em Minha conta antes de ativar o acesso.');
       const id=await codeDigest(raw);
       try {
         await F.runTransaction(F.db,async tx=>{

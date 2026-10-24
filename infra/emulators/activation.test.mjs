@@ -37,7 +37,7 @@ try{
   await ok('cliente não lista códigos',()=>assertFails(store.getDocs(store.collection(buyer.db,'activationCodes'))));
   await ok('e-mail incorreto não resgata',()=>rejects(()=>other.api.redeem(bound)));
   await ok('falha não consome o código',async()=>assert.equal(await codeStatus(bound),'available'));
-  await ok('e-mail não verificado não resgata',()=>rejects(()=>context('buyer',false).api.redeem(bound)));
+  await ok('e-mail sem confirmação ativa código',async()=>{const code=await seller.api.generate('unverified@example.test');await context('unverified',false).api.redeem(code);assert.equal(await codeStatus(code),'used');});
   await ok('cliente ativa licença e auditoria atomicamente',async()=>{
     await buyer.api.redeem(bound);
     assert.equal(await codeStatus(bound),'used');

@@ -102,7 +102,7 @@ try {
   await check('perfil com campo extra negado',()=>updateDoc(doc(client,'accessProfiles/client'),{role:'owner',updatedAt:serverTimestamp()}),false);
   await check('e-mail diferente negado',()=>updateDoc(doc(client,'accessProfiles/client'),{email:'fake@example.test',updatedAt:serverTimestamp()}),false);
   const unverified = env.authenticatedContext('unverified',{email:'unverified@example.test',email_verified:false}).firestore();
-  await check('e-mail não verificado negado',()=>setDoc(doc(unverified,'accessProfiles/unverified'),{...profile,email:'unverified@example.test'}),false);
+  await check('perfil sem confirmação de e-mail permitido',()=>setDoc(doc(unverified,'accessProfiles/unverified'),{...profile,email:'unverified@example.test'}));
   await check('vendedor não altera perfil alheio',()=>updateDoc(doc(seller,'accessProfiles/client'),{displayName:'Adulterado',updatedAt:serverTimestamp()}),false);
   await check('vendedor consulta próprio papel',()=>getDoc(doc(seller,'admins/seller')));
   await check('vendedor não lista administradores',()=>getDocs(collection(seller,'admins')),false);

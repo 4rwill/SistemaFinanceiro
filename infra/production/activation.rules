@@ -12,11 +12,10 @@ service cloud.firestore {
     function owner() {
       return admin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner';
     }
-    function verified() { return signedIn() && request.auth.token.email_verified == true; }
     function availableCode(id) {
       let c = get(/databases/$(database)/documents/activationCodes/$(id)).data;
       let issuer = /databases/$(database)/documents/admins/$(c.createdBy);
-      return verified() && c.status == 'available'
+      return signedIn() && c.status == 'available'
         && (c.boundEmail == '' || c.boundEmail == request.auth.token.email.lower())
         && exists(issuer) && get(issuer).data.role in ['owner','seller'];
     }
@@ -27,7 +26,7 @@ service cloud.firestore {
     function codeLicense(uid, d) {
       let e = getAfter(/databases/$(database)/documents/licenseEvents/$(d.lastEventId)).data;
       let c = get(/databases/$(database)/documents/activationCodes/$(e.codeId)).data;
-      return own(uid) && verified() && d.status == 'active' && d.revision == 1
+      return own(uid) && signedIn() && d.status == 'active' && d.revision == 1
         && d.createdAt == request.time && d.createdBy == c.createdBy
         && d.lastEventId == 'activation-' + e.codeId
         && e.action == 'activate' && e.targetUid == uid && e.actorUid == uid
@@ -110,7 +109,7 @@ service cloud.firestore {
           && !exists(p) && l.lastEventId == eventId && codeLicense(e.targetUid, l);
       }
       allow create: if (admin() && validEvent(request.resource.data) && matchesLicense(request.resource.data))
-        || (verified() && activationEvent(request.resource.data));
+        || (signedIn() && activationEvent(request.resource.data));
       allow update, delete: if false;
     }
     match /admins/{uid} {
@@ -140,13 +139,13 @@ service cloud.firestore {
         let uid = request.auth.uid;
         let p = /databases/$(database)/documents/licenses/$(uid);
         let l = getAfter(p).data;
-        return verified() && resource.data.status == 'available'
+        return signedIn() && resource.data.status == 'available'
           && redeemedCode(codeId, uid) && !exists(p)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','usedAt','usedBy'])
           && l.lastEventId == 'activation-' + codeId && codeLicense(uid, l);
       }
       allow get: if signedIn() && ((admin() && (owner() || resource.data.createdBy == request.auth.uid))
-        || (verified() && (resource.data.boundEmail == '' || resource.data.boundEmail == request.auth.token.email.lower())));
+        || (signedIn() && (resource.data.boundEmail == '' || resource.data.boundEmail == request.auth.token.email.lower())));
       allow list: if admin() && (owner() || resource.data.createdBy == request.auth.uid);
       allow create: if admin() && validNewCode(request.resource.data);
       allow update: if consume() || (admin() && (owner() || resource.data.createdBy == request.auth.uid)
@@ -160,7 +159,7 @@ service cloud.firestore {
         return d.keys().hasAll(['displayName','email','createdAt','updatedAt'])
           && d.keys().hasOnly(['displayName','email','createdAt','updatedAt'])
           && d.displayName is string && d.displayName.size() <= 120
-          && request.auth.token.email_verified == true && d.email == request.auth.token.email
+          && d.email == request.auth.token.email
           && d.createdAt is timestamp && d.updatedAt == request.time;
       }
       allow get: if own(uid) || admin();

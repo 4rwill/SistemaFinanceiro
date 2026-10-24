@@ -1,0 +1,8 @@
+{
+  "name": "sip-finance",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": { "build": "node infra/build-site.mjs" },
+  "dependencies": { "firebase-admin": "^13.0.0" }
+}

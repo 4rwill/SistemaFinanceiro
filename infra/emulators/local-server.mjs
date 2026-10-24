@@ -36,6 +36,14 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 http.createServer(async(req,res)=>{
   try {
     const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    if(pathname==='/.netlify/functions/reset-client-password'){
+      const chunks=[];let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>1024){res.writeHead(413);res.end();return;}chunks.push(chunk);}
+      const {default:reset}=await import('../../netlify/functions/reset-client-password.mjs');
+      const method=req.method;
+      const result=await reset(new Request(`http://${req.headers.host}${pathname}`,{method,headers:req.headers,...(!['GET','HEAD'].includes(method)?{body:Buffer.concat(chunks)}:{})}));
+      res.writeHead(result.status,Object.fromEntries(result.headers));res.end(await result.text());return;
+    }
     if(pathname==='/runtime-config.json'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({mode:real?'production':'emulator'}));return;}
     const parts=pathname.split('/');
     if(parts.some(p=>p.startsWith('.')||['infra','docs','node_modules'].includes(p))) {res.writeHead(403);res.end();return;}

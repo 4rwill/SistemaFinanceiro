@@ -115,7 +115,7 @@ function signupScreen(prefill = '') {
       <p class="auth-hint" id="password-hint">Use pelo menos 6 caracteres.</p>
       <label for="signup-confirm">Confirmar senha</label><input id="signup-confirm" type="password" autocomplete="new-password" minlength="6" required>
       <button type="submit" class="primary">Criar minha conta</button>
-    </form><p class="auth-note">Depois do cadastro, verifique seu e-mail. O acesso completo será liberado pelo vendedor após a confirmação da compra.</p>
+    </form><p class="auth-note">O acesso completo será liberado pelo vendedor ou pelo seu código após a confirmação da compra.</p>
     ${button('auth-back','Já tenho conta · Entrar')}`, 'welcome-layout');
   document.getElementById('signup-form').onsubmit = event => {
     event.preventDefault();
@@ -124,13 +124,7 @@ function signupScreen(prefill = '') {
       if (value !== document.getElementById('signup-confirm').value) throw Error('As senhas não coincidem. Confira a confirmação.');
       const address = document.getElementById('signup-email').value.trim();
       const result = await F.createUserWithEmailAndPassword(F.auth, address, value);
-      try {
-        await F.sendEmailVerification(result.user);
-        message(F.local ? 'Conta criada. O link de verificação aparece no terminal dos emuladores.' : 'Conta criada. Enviamos um link para verificar seu e-mail.');
-      } catch (error) {
-        console.error(error);
-        message('Conta criada, mas não foi possível enviar a verificação. Tente novamente em Minha conta.');
-      }
+      message('Conta criada. Aguarde a liberação do vendedor ou use seu código de ativação.');
     });
   };
   bind('auth-back',()=>navigateAuth('login',document.getElementById('signup-email').value.trim()));
@@ -149,7 +143,6 @@ const email=()=>document.getElementById('access-email')?.value.trim();
 const password=()=>document.getElementById('access-password')?.value;
 async function syncProfile() {
   await F.reload(user); await user.getIdToken(true);
-  if (!user.emailVerified) return false;
   const ref=F.doc(F.db,'accessProfiles',user.uid), snap=await F.getDoc(ref);
   await F.setDoc(ref,{ displayName:(user.displayName || user.email?.split('@')[0] || 'Cliente').slice(0,120), email:user.email,
     createdAt:snap.exists()?snap.data().createdAt:F.serverTimestamp(), updatedAt:F.serverTimestamp() });
@@ -181,13 +174,10 @@ async function demo() {
 }
 function account() {
   root.hidden=false;
-  show('Minha conta',`<p>${esc(user?.email)}</p>${user?.emailVerified?'<p>E-mail verificado.</p>':`<p>Verifique seu e-mail para solicitar a liberação.</p>${button('verify','Enviar verificação')}${button('verified','Já verifiquei')}`}
+  show('Minha conta',`<p>${esc(user?.email)}</p>
     <label for="new-password">Associar senha à conta atual</label><input id="new-password" type="password" minlength="6" autocomplete="new-password" placeholder="No mínimo 6 caracteres">
     ${button('link-password','Definir senha')}${button('back','Voltar')}${button('exit','Sair da conta')}`);
-  bind('verify',async()=>{await F.sendEmailVerification(user);message(F.local?'Link de verificação disponível no terminal dos emuladores.':'E-mail enviado. Confira sua caixa de entrada.');});
-  bind('verified',async()=>{await syncProfile();location.reload();});
   bind('link-password',async()=>{
-    if(!user.emailVerified) throw Error('Verifique seu e-mail antes de associar uma senha.');
     const value=document.getElementById('new-password').value;
     if(value.length<6) throw Error('Use pelo menos 6 caracteres.');
     if(user.providerData.some(p=>p.providerId==='password')) await F.updatePassword(user,value);
@@ -244,12 +234,22 @@ async function admin() {
     const filter=document.getElementById('admin-status').value;
     const list=clients.filter(r=>(filter==='all'||(r.status||'pending')===filter)&&`${r.email||''} ${r.displayName||''} ${r.uid}`.toLowerCase().includes(term));
     document.getElementById('admin-count').textContent=`${list.length} de ${clients.length}`;
-    document.getElementById('admin-list').innerHTML=`<div class="admin-table-wrap"><table><thead><tr><th>Cliente</th><th>Status</th><th>Ação</th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cliente">${esc(r.displayName||'Conta')}<br>${esc(r.email||'')}<br><small>${esc(r.uid)}</small></td><td data-label="Status"><span class="license-badge ${r.status==='active'?'active':r.status==='blocked'?'blocked':'pending'}">${r.status==='active'?'Liberado':r.status==='blocked'?'Bloqueado':'Pendente'}</span></td><td data-label="Ação"><button data-uid="${esc(r.uid)}" data-status="${r.status==='active'?'blocked':'active'}">${r.status==='active'?'Bloquear':r.status==='blocked'?'Reativar':'Liberar'}</button></td></tr>`).join('')}</tbody></table>${list.length?'':'<p>Nenhuma conta encontrada. O cliente deve entrar e verificar seu e-mail primeiro.</p>'}</div>`;
+    document.getElementById('admin-list').innerHTML=`<div class="admin-table-wrap"><table><thead><tr><th>Cliente</th><th>Status</th><th>Ação</th></tr></thead><tbody>${list.map(r=>`<tr><td data-label="Cliente">${esc(r.displayName||'Conta')}<br>${esc(r.email||'')}<br><small>${esc(r.uid)}</small></td><td data-label="Status"><span class="license-badge ${r.status==='active'?'active':r.status==='blocked'?'blocked':'pending'}">${r.status==='active'?'Liberado':r.status==='blocked'?'Bloqueado':'Pendente'}</span></td><td data-label="Ação"><button data-uid="${esc(r.uid)}" data-status="${r.status==='active'?'blocked':'active'}">${r.status==='active'?'Bloquear':r.status==='blocked'?'Reativar':'Liberar'}</button><button type="button" data-reset-uid="${esc(r.uid)}">Redefinir senha</button></td></tr>`).join('')}</tbody></table>${list.length?'':'<p>Nenhuma conta encontrada. O cliente deve criar uma conta ou entrar no sistema primeiro.</p>'}</div>`;
     root.querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>{
       const uid=b.dataset.uid,status=b.dataset.status,label=b.textContent;
       b.parentElement.innerHTML=`<div class="license-confirm"><span>Confirmar ${esc(label.toLowerCase())}?</span><button id="confirm-license">Confirmar</button><button id="cancel-license">Cancelar</button></div>`;
       bind('cancel-license',async()=>render());
       bind('confirm-license',async()=>{await changeLicense(uid,status);await admin();message('Acesso atualizado.');});
+    });
+    root.querySelectorAll('[data-reset-uid]').forEach(b=>b.onclick=()=>{
+      const uid=b.dataset.resetUid;b.textContent='Confirmar senha a123456';
+      b.onclick=()=>action(async()=>{
+        const token=await user.getIdToken();
+        const response=await fetch('/.netlify/functions/reset-client-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({targetUid:uid})});
+        let result;try{result=await response.json();}catch{throw Error('A redefinição assistida precisa da função de servidor configurada no Netlify.');}
+        if(!response.ok)throw Error(result.error||'Não foi possível redefinir a senha.');
+        render();message('Senha redefinida para a123456. Oriente o cliente a entrar e alterar a senha em Minha conta.');
+      });
     });
   }; document.getElementById('admin-search').oninput=render;document.getElementById('admin-status').onchange=render;render();
   document.getElementById('admin-history').innerHTML=events.docs.map(d=>{const e=d.data();return `<p class="admin-history-item"><small>${esc(e.createdAt?.toDate().toLocaleString('pt-BR')||'')} · ${esc(({grant:'Liberação',block:'Bloqueio',reactivate:'Reativação',activate:'Ativação por código'})[e.action]||e.action)} · cliente ${esc(e.targetUid)} · responsável ${esc(e.actorUid)}</small></p>`;}).join('')||'<p>Sem alterações registradas.</p>';
@@ -273,7 +273,7 @@ export function initializeAccess(options) {
     if(!user){renderAuth();return;}
     show('Verificando acesso…',`<p>${esc(user.email)}</p>`);
     try {
-      const verified=await syncProfile(); if(token!==session)return;
+      await syncProfile(); if(token!==session)return;
       roleStop=F.onSnapshot(F.doc(F.db,'admins',user.uid),snap=>{
         if(token!==session)return;
         role=snap.exists()&&['owner','seller'].includes(snap.data().role)?snap.data().role:null;
@@ -291,7 +291,6 @@ export function initializeAccess(options) {
         catch(e){console.error(e);loaded=false;waiting(null,true);}
         finally{opening=false;}
       },e=>{console.error(e);loaded=false;waiting(null,true);});
-      if(!verified)message('Verifique seu e-mail em Minha conta para aparecer na lista de liberação.');
     } catch(e){console.error(e);if(token===session)waiting(null,true);}
   });
 }
