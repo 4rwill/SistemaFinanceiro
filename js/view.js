@@ -1,4 +1,26 @@
 import { db, MONTHS, getMonths, selectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { paginate, PAGE_SIZE } from './pagination.js';
+
+const transactionPages = new Map();
+function transactionPage(items, month, type, viewState, tbody) {
+  const key=JSON.stringify([selectedYear,month,type,viewState.filter||'all',viewState.filterFixed||'all',viewState.sortCol,viewState.sortAsc]);
+  let state=transactionPages.get(type);
+  if(!state||state.key!==key)state={key,page:1};
+  const result=paginate(items,state.page);
+  Object.assign(state,{page:result.page,items,month,viewState});transactionPages.set(type,state);
+  let controls=document.getElementById(`pagination-${type}`);
+  if(!controls){controls=document.createElement('nav');controls.id=`pagination-${type}`;controls.className='transaction-pagination';tbody.closest('.table-container').after(controls);}
+  const sectionName={fixed:'despesas fixas',variable:'gastos variáveis',income:'entradas'}[type];
+  controls.setAttribute('aria-label',`Paginação de ${sectionName}`);
+  controls.innerHTML=`<span class="pagination-count" aria-live="polite"><strong>${result.start}–${result.end}</strong> de ${result.total} registros</span><div class="pagination-navigation"><button type="button" data-page-direction="-1" ${result.page===1?'disabled':''} aria-label="Página anterior de ${sectionName}"><i class="fas fa-chevron-left" aria-hidden="true"></i><span>Anterior</span></button><span class="pagination-current">Página <strong>${result.page}</strong> de ${result.pages}</span><button type="button" data-page-direction="1" ${result.page===result.pages?'disabled':''} aria-label="Próxima página de ${sectionName}"><span>Próxima</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>`;
+  controls.hidden=result.total===0;
+  controls.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+    state.page+=Number(button.dataset.pageDirection);renderTableRows(month,type,viewState);
+    const nextControls=document.getElementById(`pagination-${type}`);
+    nextControls.querySelector(`button[data-page-direction="${button.dataset.pageDirection}"]:not(:disabled)`)?.focus({preventScroll:true});
+  });
+  return result.items;
+}
 
 // Categorias padrão (UI - chips)
 const DEFAULT_CATEGORIES = [
@@ -161,6 +183,11 @@ export function updateSortIcons(activeCol, isAsc) {
 export function scrollToAndHighlight(id, type, opts = {}) {
   const { ensureSectionOpen } = opts;
   if (typeof ensureSectionOpen === 'function') ensureSectionOpen(type);
+  const pagination=transactionPages.get(type);
+  if(pagination){
+    const index=pagination.items.findIndex(item=>item.id===id);
+    if(index>=0){pagination.page=Math.floor(index/PAGE_SIZE)+1;renderTableRows(pagination.month,type,pagination.viewState);}
+  }
 
   setTimeout(() => {
     const row = document.getElementById(`row-${id}`);
@@ -436,7 +463,7 @@ export function renderTableRows(month, type, viewState = {}) {
     const totalFixedFiltered = displayList.reduce((sum, item) => sum + Number(item.val), 0);
     document.getElementById('total-fixed').innerText = formatBRL(totalFixedFiltered);
 
-    displayList.forEach((item) => {
+    transactionPage(displayList,month,type,viewState,tbody).forEach((item) => {
       const tr = document.createElement('tr');
       tr.id = `row-${item.id}`;
       const realIndex = originalList.indexOf(item);
@@ -490,7 +517,7 @@ export function renderTableRows(month, type, viewState = {}) {
       return 0;
     });
 
-    displayList.forEach((item) => {
+    transactionPage(displayList,month,type,viewState,tbody).forEach((item) => {
       const dateDisplay = item.date ? new Date(item.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '-';
       const tr = document.createElement('tr');
       tr.id = `row-${item.id}`;
@@ -515,7 +542,8 @@ export function renderTableRows(month, type, viewState = {}) {
     const totalInc = originalList.reduce((sum, item) => sum + Number(item.val), 0);
     document.getElementById('total-income').innerText = formatBRL(totalInc);
 
-    originalList.forEach((item, idx) => {
+    transactionPage(originalList,month,type,viewState,tbody).forEach((item) => {
+      const idx=originalList.indexOf(item);
       const tr = document.createElement('tr');
       tr.id = `row-${item.id}`;
       tr.innerHTML = `
