@@ -337,7 +337,7 @@ export function renderDashboard() {
           tooltip: {
             callbacks: {
               label: function (context) {
-                return ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
+                return isPrivacyMode ? ` ${context.dataset.label}: R$ •••••` : ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
               },
             },
           },
@@ -447,8 +447,8 @@ export function renderTableRows(month, type, viewState = {}) {
                         <i class="fas ${item.paid ? 'fa-check' : 'fa-clock'}"></i> ${item.paid ? 'PAGO' : 'PEND'}
                     </div>
                 </td>
-                <td>${item.desc}</td>
-                <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${(item.cat || 'GERAL').toUpperCase().trim()}</span></td>
+                <td>${escapeHTML(item.desc)}</td>
+                <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
@@ -496,8 +496,8 @@ export function renderTableRows(month, type, viewState = {}) {
       tr.id = `row-${item.id}`;
       tr.innerHTML = `
                 <td>${dateDisplay}</td>
-                <td>${item.desc}</td>
-                <td><span class="status-badge status-pending" style="background:rgba(251, 191, 36, 0.1); color:var(--primary)">${(item.cat || 'GERAL').toUpperCase().trim()}</span></td>
+                <td>${escapeHTML(item.desc)}</td>
+                <td><span class="status-badge status-pending" style="background:rgba(251, 191, 36, 0.1); color:var(--primary)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
@@ -519,7 +519,7 @@ export function renderTableRows(month, type, viewState = {}) {
       const tr = document.createElement('tr');
       tr.id = `row-${item.id}`;
       tr.innerHTML = `
-                <td>${item.desc}</td>
+                <td>${escapeHTML(item.desc)}</td>
                 <td style="color:var(--success)">${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
@@ -578,7 +578,16 @@ export function updateCategoryChart(data) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: { 
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
+            }
+          }
+        }
+      },
       cutout: '70%',
     },
   });
@@ -801,7 +810,7 @@ export function renderSectionChart(type) {
         tooltip: {
           callbacks: {
             label: function (context) {
-              return ` ${context.label}: ${formatBRL(context.raw)}`;
+              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
             },
           },
         },

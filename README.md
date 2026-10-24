@@ -30,6 +30,25 @@ Este projeto foi construído utilizando tecnologias modernas e bibliotecas focad
 * **Geração de Documentos:** jsPDF e jsPDF-AutoTable (Geração de relatórios PDF no lado do cliente).
 * **Ícones e Fontes:** FontAwesome 6 e Google Fonts (Outfit & JetBrains Mono).
 
+## 🔒 Segurança (Firestore Security Rules)
+
+**CRÍTICO:** Para garantir que os dados não sejam acessados por pessoas não autorizadas, é obrigatório configurar as regras de segurança no console do Firebase.
+
+1. Acesse o [Console do Firebase](https://console.firebase.google.com/).
+2. Vá em **Firestore Database** > aba **Rules**.
+3. Substitua as regras existentes pelo código abaixo e clique em **Publish**:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
+```
+
 ## 🚀 Como Executar o Projeto
 
 Como a aplicação é 100% client-side e utiliza o Firebase como backend as a service (BaaS), rodar o projeto localmente é extremamente simples:
