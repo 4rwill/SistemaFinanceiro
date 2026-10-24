@@ -3,6 +3,8 @@ import { renderSales } from './sales-panel.js';
 import { startAuthObserver, setSessionAccess, resetMemory, beginDemo } from './model.js';
 const F = window.SIP_FIREBASE;
 const root = document.getElementById('access-root');
+const splashMarkup=root.innerHTML;
+function loadingScreen(){root.hidden=false;root.innerHTML=splashMarkup;}
 let licenseStop, roleStop, session = 0, user = null, role = null, loaded = false, opening = false;
 let callbacks, mode = 'gate', clientsExpanded = false, activityExpanded = true;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -271,20 +273,26 @@ export function initializeAccess(options) {
     guard();resetMemory();clearTools();
     if(location.hash==='#demo'&&!F.realLocal){await demo();return;}
     if(!user){renderAuth();return;}
-    show('Verificando acesso…',`<p>${esc(user.email)}</p>`);
+    loadingScreen();
     try {
       await syncProfile(); if(token!==session)return;
-      roleStop=F.onSnapshot(F.doc(F.db,'admins',user.uid),snap=>{
+      let roleReady=false,licenseReady=false,licenseStatus;
+      const showResolvedGate=()=>{if(roleReady&&licenseReady&&!loaded&&!opening&&mode==='gate')waiting(licenseStatus);};
+      roleStop=F.onSnapshot(F.doc(F.db,'admins',user.uid),{includeMetadataChanges:true},snap=>{
         if(token!==session)return;
+        if(snap.metadata.fromCache&&!snap.exists())return;
+        roleReady=true;
         role=snap.exists()&&['owner','seller'].includes(snap.data().role)?snap.data().role:null;
         if(mode==='admin'&&!role){mode='gate';waiting(null,true);}
         else if(loaded && mode==='app') tools();
-        else if(!loaded && !opening && mode==='gate') waiting(null);
-      },()=>{if(token!==session)return;role=null;if(mode==='admin'){mode='gate';waiting(null,true);}});
-      licenseStop=F.onSnapshot(F.doc(F.db,'licenses',user.uid),async snap=>{
+        else showResolvedGate();
+      },()=>{if(token!==session)return;role=null;roleReady=true;if(mode==='admin'){mode='gate';waiting(null,true);}else showResolvedGate();});
+      licenseStop=F.onSnapshot(F.doc(F.db,'licenses',user.uid),{includeMetadataChanges:true},async snap=>{
         if(token!==session)return;
+        if(snap.metadata.fromCache&&(!snap.exists()||snap.data().status!=='active'))return;
         const active=snap.exists()&&snap.data().status==='active';
-        if(!active){loaded=false;opening=false;guard();resetMemory();waiting(snap.data()?.status);return;}
+        licenseReady=true;licenseStatus=snap.data()?.status;
+        if(!active){loaded=false;opening=false;guard();resetMemory();showResolvedGate();return;}
         if(loaded||opening)return;
         opening=true;setSessionAccess(true);
         try{await callbacks.openApp(user);if(token!==session||!opening)return;loaded=true;mode='app';root.hidden=true;document.body.dataset.access='app';tools();}

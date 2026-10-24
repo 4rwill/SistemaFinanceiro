@@ -5,6 +5,14 @@ body:not([data-access="app"]) > .bottom-nav { display:none !important; }
 #login-screen { display:none !important; }
 #access-root { position:fixed; inset:0; z-index:20000; overflow:auto; background:#0b1220; color:#e2e8f0; padding:32px 18px; font-family:Outfit, sans-serif; }
 #access-root[hidden] { display:none; }
+.access-splash { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; padding:24px; text-align:center; }
+.splash-logo { width:64px; height:64px; color:#fbbf24; }
+.splash-brand { font-size:1.35rem; font-weight:600; letter-spacing:.04em; color:#fbbf24; }
+.splash-spinner { width:26px; height:26px; margin-top:10px; border:2px solid #334155; border-top-color:#fbbf24; border-radius:50%; animation:splash-spin .9s linear infinite; }
+.access-splash #startup-message { max-width:380px; color:#b8c5d6; line-height:1.5; }
+.access-splash #startup-message:empty { display:none; }
+@keyframes splash-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .splash-spinner { animation:none; } }
 .account-profile { cursor:pointer; transition:background .15s, border-color .15s; }
 .account-profile::after { content:'\203A'; margin-left:auto; padding:0 4px; color:var(--text-muted); font-size:22px; }
 .account-profile:hover { background:rgba(251,191,36,.06) !important; border-color:rgba(251,191,36,.25) !important; }

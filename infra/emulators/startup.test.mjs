@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+let observer,listeners=new Map(),opened=0;
+const root={innerHTML:'<div class="access-splash">Marca e carregamento</div>',hidden:false,querySelectorAll:()=>[]};
+globalThis.document={getElementById:id=>id==='access-root'?root:null,querySelectorAll:()=>[],body:{dataset:{}}};
+globalThis.location={hash:''};
+globalThis.window={addEventListener(){},SIP_FIREBASE:{
+  settings:{salesWhatsApp:''},auth:{},provider:{},
+  onAuthStateChanged:(_auth,callback)=>{observer=callback;return ()=>{};},
+  reload:async()=>{},doc:(_db,collection,uid)=>({collection,uid}),
+  getDoc:async()=>({exists:()=>true,data:()=>({createdAt:1})}),setDoc:async()=>{},serverTimestamp:()=>1,
+  onSnapshot:(ref,_options,callback)=>{listeners.set(ref.collection,callback);return ()=>{};}
+}};
+const {initializeAccess}=await import('../../js/access.js');
+initializeAccess({openApp:async()=>{opened++;}});
+const user={uid:'client',email:'client@example.test',getIdToken:async()=>''};
+const snapshot=(data,cache=false)=>({exists:()=>data!==null,data:()=>data,metadata:{fromCache:cache}});
+await observer(user);
+listeners.get('admins')(snapshot(null));
+assert(root.innerHTML.includes('access-splash'));
+listeners.get('licenses')(snapshot(null,true));
+assert(root.innerHTML.includes('access-splash'));
+await listeners.get('licenses')(snapshot({status:'active'}));
+assert.equal(opened,1);assert.equal(root.hidden,true);
+assert(!root.innerHTML.includes('Seu acesso ainda'));
+await observer(user);
+await listeners.get('licenses')(snapshot(null));
+assert(root.innerHTML.includes('access-splash'));
+listeners.get('admins')(snapshot(null));
+assert(root.innerHTML.includes('Seu acesso ainda não está liberado'));
+assert.equal(root.hidden,false);
+await observer(user);
+listeners.get('admins')(snapshot({role:'seller'}));
+assert(root.innerHTML.includes('access-splash'));
+await listeners.get('licenses')(snapshot(null));
+assert(root.innerHTML.includes('Administrar acessos'));
+console.log('PASS: abertura sem flash de ativação, cache vazio ignorado, ordem invertida e acesso administrativo sem licença.');
