@@ -1,3 +1,4 @@
+import { initializeAccess } from './js/access.js';
 // @ts-nocheck
 import {
     DB_KEY,
@@ -61,54 +62,35 @@ let selectedCardColor = '#111';
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
-window.onload = function () {
-    // Garante templates básicos (modais + dashboard) antes de qualquer render/login UI
-    ensureInitialTemplatesLoaded().then(() => {
-        const statusText = document.getElementById('login-status');
-        if (statusText) statusText.innerText = "Conectando ao servidor...";
-
-        // Ouve se o usuário entrou ou saiu (observer vive no Model; UI continua aqui)
-        startAuthObserver(async (user) => {
-            const loginScreen = document.getElementById('login-screen'); // Pega o elemento
-
-            if (user) {
-                // USUÁRIO LOGADO
-                if (loginScreen) loginScreen.style.display = 'none';
-                console.log("Logado como:", user.email);
-
-                // --- NOVO: PREENCHE O EMAIL NA TELA ---
-                const sideInfo = document.getElementById('sidebar-user-info');
-                if (sideInfo) {
-                    sideInfo.style.display = 'flex'; // Usando flex para alinhar lado a lado
-                    document.getElementById('sidebar-user-name').innerText = user.displayName || 'Usuário';
-                    document.getElementById('sidebar-user-email').innerText = user.email;
-                    document.getElementById('sidebar-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
+async function startApplication() {
+    try {
+        await ensureInitialTemplatesLoaded();
+        initializeAccess({
+            openApp: async (user) => {
+                for (const prefix of ['sidebar', 'mobile']) {
+                    const info = document.getElementById(`${prefix}-user-info`);
+                    if (info) info.style.display = 'flex';
+                    const name = document.getElementById(`${prefix}-user-name`);
+                    const email = document.getElementById(`${prefix}-user-email`);
+                    if (name) name.textContent = user.displayName || 'Usuário';
+                    if (email) email.textContent = user.email || '';
                 }
-
-                const mobInfo = document.getElementById('mobile-user-info');
-                if (mobInfo) {
-                    mobInfo.style.display = 'flex';
-                    document.getElementById('mobile-user-name').innerText = user.displayName || 'Usuário';
-                    document.getElementById('mobile-user-email').innerText = user.email;
-                    document.getElementById('mobile-user-avatar').src = user.photoURL || 'https://via.placeholder.com/150';
-                }
-
                 await loadDataCloud();
-                // setupUI agora é async: garante que o template está no DOM antes de renderizar
                 await setupUI({ viewState, updateCalculations });
                 populateYearSelector();
-            } else {
-                // USUÁRIO DESLOGADO
-                if (loginScreen) loginScreen.style.display = 'flex';
-
-                const statusText = document.getElementById('login-status');
-                if (statusText) statusText.innerText = "";
+            },
+            openDemo: async () => {
+                await setupUI({ viewState, updateCalculations });
+                populateYearSelector();
             }
         });
-    }).catch((e) => {
-        console.error('Erro ao carregar templates iniciais:', e);
-    });
-};
+    } catch (error) {
+        console.error(error);
+        document.getElementById('startup-message').textContent = 'Falha ao iniciar. Confira a conexão e recarregue.';
+    }
+}
+if (document.readyState === 'complete') startApplication();
+else window.addEventListener('load', startApplication, { once: true });
 
 // --- NAVEGAÇÃO ---
 function switchView(viewId, btn) {

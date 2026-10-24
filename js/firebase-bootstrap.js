@@ -1,0 +1,38 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import * as store from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import * as identity from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { settings } from './settings.js';
+
+const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
+let runtimeMode = 'emulator';
+if (localHost) {
+  const response = await fetch('/runtime-config.json', {cache:'no-store'});
+  if (response.ok) {
+    const config = await response.json();
+    if (!['production','emulator'].includes(config.mode)) throw new Error('Modo local inválido.');
+    runtimeMode = config.mode;
+  } else if (response.status !== 404) throw new Error('Não foi possível verificar o ambiente.');
+}
+const local = localHost && runtimeMode === 'emulator';
+const realLocal = localHost && runtimeMode === 'production';
+const firebaseConfig = local ? {
+  apiKey: 'demo-key', projectId: 'demo-sip-finance', authDomain: 'localhost',
+} : {
+  apiKey: 'AIzaSyCCjtCPpxZThs4twrVY-F9Ya-bzjXxfdj8',
+  authDomain: 'sip-finance.firebaseapp.com', projectId: 'sip-finance',
+  storageBucket: 'sip-finance.firebasestorage.app', messagingSenderId: '444867374083',
+  appId: '1:444867374083:web:5f59d79c0888d6418bb236',
+};
+const app = initializeApp(firebaseConfig);
+const db = store.getFirestore(app);
+const auth = identity.getAuth(app);
+if (local) {
+  store.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  identity.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+}
+window.SIP_FIREBASE = { ...store, ...identity, db, auth, provider: new identity.GoogleAuthProvider(), local, realLocal, settings };
+try { await import('../script.js'); }
+catch (error) {
+  console.error(error);
+  document.getElementById('startup-message').textContent = 'Não foi possível iniciar. Confira a conexão e o servidor local e recarregue a página.';
+}

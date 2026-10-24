@@ -31,6 +31,23 @@ export const {
   setDoc,
 } = window.SIP_FIREBASE;
 
+let licensed = false;
+let demoMode = false;
+export function setSessionAccess(value) { licensed = value; demoMode = false; }
+export function resetMemory() {
+  Object.keys(db).forEach(key => delete db[key]);
+  Object.assign(db, { years: { [new Date().getFullYear()]: { months: createEmptyMonths() } }, goals: [], cards: [] });
+}
+export function beginDemo() {
+  resetMemory(); licensed = false; demoMode = true;
+  const months = db.years[new Date().getFullYear()].months;
+  const month = MONTHS[new Date().getMonth()];
+  months[month].income = [{ id: 101, desc: 'Salário demonstrativo', val: 6500 }];
+  months[month].fixed = [{ id: 102, desc: 'Moradia', val: 1600, cat: 'MORADIA', paid: true }];
+  months[month].variable = [{ id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date: new Date().toISOString().slice(0,10) }];
+  db.cards = [{ id: 'demo-card', name: 'Cartão demonstração', limit: 5000, closing: '20', color: '#4338ca' }];
+  db.goals = [{ id: 104, name: 'Reserva de emergência', target: 15000, current: 4200, date: `${new Date().getFullYear()+1}-12-01`, icon: 'fa-shield-alt' }];
+}
 export let currentUser = null; // Guarda quem está logado
 
 // --- ANO SELECIONADO ---
@@ -189,11 +206,13 @@ export async function logoutGoogle() {
 
 // --- GERENCIAMENTO DE DADOS (NA NUVEM) ---
 export async function loadDataCloud() {
-  if (!currentUser) return;
+  if (!currentUser || !licensed || demoMode) throw new Error("Acesso não autorizado.");
+  const loadingUid = currentUser.uid;
 
   // Tenta pegar do Firebase
   const userRef = doc(firestore, 'users', currentUser.uid);
   const docSnap = await getDoc(userRef);
+  if (currentUser?.uid !== loadingUid || !licensed || demoMode) throw new Error("Sessão alterada durante carregamento.");
 
   if (docSnap.exists()) {
     // CENÁRIO 1: Já tem dados na nuvem -> Baixa e usa
@@ -261,7 +280,11 @@ export async function loadDataCloud() {
 
 // Função de Salvar atualizada para o Firebase
 export async function saveData() {
-  if (!currentUser) return;
+  if (demoMode) {
+    modelHooks.updateCalculations?.();
+    return;
+  }
+  if (!currentUser || !licensed) throw new Error('Acesso não autorizado.');
 
   const userRef = doc(firestore, 'users', currentUser.uid);
 
@@ -271,7 +294,7 @@ export async function saveData() {
     if (typeof modelHooks.updateCalculations === 'function') modelHooks.updateCalculations();
   } catch (e) {
     console.error('Erro ao salvar na nuvem:', e);
-    alert('Erro ao salvar: Verifique sua internet.');
+    alert(e.code === 'permission-denied' ? 'Seu acesso mudou. Atualize a página para verificar sua licença.' : 'Erro ao salvar: confira sua conexão.');
   }
 }
 

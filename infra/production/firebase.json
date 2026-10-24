@@ -1,0 +1,8 @@
+{
+  "firestore": { "rules": "transition.rules" },
+  "emulators": {
+    "auth": { "host": "127.0.0.1", "port": 9199 },
+    "firestore": { "host": "127.0.0.1", "port": 8181 },
+    "singleProjectMode": true
+  }
+}

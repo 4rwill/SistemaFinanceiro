@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() {
+      let p = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return signedIn() && exists(p)
+        && get(p).data.keys().hasAll(['role', 'createdAt', 'createdBy'])
+        && get(p).data.role in ['owner', 'seller']
+        && get(p).data.createdAt is timestamp && get(p).data.createdBy is string;
+    }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function active(uid) {
+      let p = /databases/$(database)/documents/licenses/$(uid);
+      return exists(p) && get(p).data.status == 'active';
+    }
+    function validLicense(d) {
+      return d.keys().hasAll(['status','createdAt','createdBy','updatedAt','updatedBy','revision','lastEventId'])
+        && d.keys().hasOnly(['status','createdAt','createdBy','updatedAt','updatedBy','revision','lastEventId'])
+        && d.status in ['active','blocked'] && d.createdAt is timestamp
+        && d.createdBy is string && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid && d.revision is int && d.revision > 0
+        && d.lastEventId is string && d.lastEventId.size() > 0 && d.lastEventId.size() <= 128;
+    }
+    function linkedEvent(uid, d) {
+      let p = /databases/$(database)/documents/licenseEvents/$(d.lastEventId);
+      let e = getAfter(p).data;
+      return !exists(p) && e.targetUid == uid && e.newStatus == d.status
+        && e.actorUid == request.auth.uid && e.createdAt == request.time && e.revision == d.revision;
+    }
+    match /users/{uid} {
+      // Transição: contas sem licença mantêm o acesso próprio que já existia.
+      // Licenças explícitas bloqueadas são respeitadas. Remover esta exceção após migrar compradores.
+      allow read, write: if own(uid) && (!exists(/databases/$(database)/documents/licenses/$(uid)) || active(uid));
+    }
+    match /licenses/{uid} {
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if admin() && validLicense(request.resource.data)
+        && request.resource.data.status == 'active' && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid
+        && linkedEvent(uid, request.resource.data);
+      allow update: if admin() && validLicense(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.revision == resource.data.revision + 1
+        && resource.data.status in ['active','blocked']
+        && request.resource.data.status != resource.data.status
+        && linkedEvent(uid, request.resource.data);
+      allow delete: if false;
+    }
+    match /licenseEvents/{eventId} {
+      function validEvent(e) {
+        return e.keys().hasAll(['targetUid','action','previousStatus','newStatus','actorUid','createdAt','revision'])
+          && e.keys().hasOnly(['targetUid','action','previousStatus','newStatus','actorUid','createdAt','revision'])
+          && e.targetUid is string && e.targetUid.size() > 0
+          && e.actorUid == request.auth.uid && e.createdAt == request.time
+          && e.revision is int && e.revision > 0;
+      }
+      function matchesLicense(e) {
+        let p = /databases/$(database)/documents/licenses/$(e.targetUid);
+        let after = getAfter(p).data;
+        return after.lastEventId == eventId && after.revision == e.revision
+          && after.status == e.newStatus && after.updatedBy == e.actorUid && after.updatedAt == e.createdAt
+          && ((!exists(p) && e.action == 'grant' && e.previousStatus == null
+               && e.newStatus == 'active' && e.revision == 1)
+            || (exists(p) && e.previousStatus == get(p).data.status
+               && e.revision == get(p).data.revision + 1
+               && ((e.action == 'block' && e.previousStatus == 'active' && e.newStatus == 'blocked')
+                 || (e.action == 'reactivate' && e.previousStatus == 'blocked' && e.newStatus == 'active'))));
+      }
+      allow read: if admin();
+      allow create: if admin() && validEvent(request.resource.data) && matchesLicense(request.resource.data);
+      allow update, delete: if false;
+    }
+    match /admins/{uid} {
+      allow get: if own(uid);
+      allow list, write: if false;
+    }
+    match /accessProfiles/{uid} {
+      function validProfile(d) {
+        return d.keys().hasAll(['displayName','email','createdAt','updatedAt'])
+          && d.keys().hasOnly(['displayName','email','createdAt','updatedAt'])
+          && d.displayName is string && d.displayName.size() <= 120
+          && request.auth.token.email_verified == true && d.email == request.auth.token.email
+          && d.createdAt is timestamp && d.updatedAt == request.time;
+      }
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if own(uid) && validProfile(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if own(uid) && validProfile(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+  }
+}

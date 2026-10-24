@@ -1,0 +1,3 @@
+[build]
+  command = "node infra/build-site.mjs"
+  publish = "dist"

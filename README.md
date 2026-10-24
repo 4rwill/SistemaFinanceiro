@@ -1,5 +1,10 @@
 # 📊 S.I.P Finance
 
+## Teste local do controle de acesso
+
+Na máquina preparada, execute `./start-local.ps1` no PowerShell e abra http://127.0.0.1:5173.
+Contas fictícias e roteiro em [docs/teste-local.md](docs/teste-local.md). O ambiente local usa emuladores; nenhuma alteração foi publicada no Firebase de produção.
+
 > **Seu sistema financeiro pessoal e profissional, na palma da mão.**
 
 O **S.I.P Finance** é uma aplicação Web Progressiva (PWA) desenvolvida para controle de finanças pessoais. Com uma interface Premium e acessível, o sistema oferece desde o controle básico de fluxo de caixa até a gestão avançada de faturas de cartões de crédito e geração de relatórios corporativos.
