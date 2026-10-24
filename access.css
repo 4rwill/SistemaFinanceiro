@@ -94,11 +94,6 @@ body:has(#access-root:not([hidden])) { overflow:hidden !important; }
   .modal-box { width:calc(100% - 24px); max-width:500px; max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; }
   .modal-box input,.modal-box select,.modal-box textarea { font-size:16px; }
   .cards-grid,.goals-grid { grid-template-columns:minmax(0,1fr); }
-  .dashboard-chart { min-width:0; width:100%; }
-  #view-dashboard .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  #view-dashboard .card { padding:16px 12px; }
-  #view-dashboard .kpi-label { white-space:normal; line-height:1.4; }
-  #view-dashboard .kpi-val { font-size:clamp(1rem,4.5vw,1.4rem); white-space:normal; overflow-wrap:anywhere; }
 }
 @media(max-width:360px) {
   #access-root { padding-left:10px; padding-right:10px; }
