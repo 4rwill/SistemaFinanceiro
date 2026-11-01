@@ -22,13 +22,15 @@ Seguir [CONTRIBUTING.md](../CONTRIBUTING.md) e o [plano detalhado](plano-experie
 
 ## Próximo trabalho
 
-Integrar o PR de documentação da #30. Depois, iniciar #31 em uma branch como `codex/fix-31-save-data-errors`, partindo da `main` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
+Integrar o PR de documentação da #30. Depois, iniciar #31 em uma branch como `codex/fix-31-save-data-errors`, partindo da `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
 
 ## Acompanhamento
 
-A issue #29 centraliza o checklist de conclusão. Usar os estados Planejada, Pronta, Em desenvolvimento, Em revisão e Concluída, com nota do bloqueio quando houver. Atualizar o plano com decisões de cálculo e esquema. Não fechar a issue geral por meio de PR de uma entrega individual.
+A issue #29 centraliza o checklist de conclusão. Usar os estados Planejada, Pronta, Em desenvolvimento, Em revisão, Em validação e Concluída, com nota do bloqueio quando houver. Atualizar o plano com decisões de cálculo e esquema. Não fechar a issue geral por meio de PR de uma entrega individual.
 
 ## Limites
 
 Publicar as issues e o fluxo não implementa funcionalidades nem configura proteção da branch, checks obrigatórios ou implantação. A política de revisão e integração está documentada; configurar enforcement no GitHub é uma tarefa administrativa separada.
 
+
+As branches partem de `develop` e todos os PRs de entrega têm `develop` como destino. Após os testes e a aprovação do proprietário, promover por PR separado de `develop` para `main`.

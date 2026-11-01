@@ -21,6 +21,8 @@ title: "fix(area): "
 
 ## Dependências e referências de código
 
+Implementar a partir de `develop` e abrir o PR contra `develop`. Aguardar testes e aprovação do proprietário antes de promover para `main`.
+
 ## Validação prevista
 
 Informar ambiente, teste de regressão pertinente e cenários de falha.

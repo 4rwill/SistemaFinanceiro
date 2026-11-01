@@ -159,6 +159,7 @@ Celular, acessibilidade e privacidade são critérios de todas as etapas; a últ
 
 ## Validação e organização das entregas
 
+- Criar branches a partir de `develop` atualizada e abrir todos os PRs de entrega contra `develop`. Após testes e aprovação do proprietário, promover por PR separado de `develop` para `main`.
 - Implementar uma etapa por mudança revisável; marcar tarefas apenas após conferir o aceite.
 - Usar `start-local.ps1` e os emuladores documentados em `docs/teste-local.md` para os fluxos autenticados e de persistência. Não publicar em produção como parte da execução deste plano.
 - Rodar `pnpm build` após alterações de aplicação e os testes existentes pertinentes ao código alterado.

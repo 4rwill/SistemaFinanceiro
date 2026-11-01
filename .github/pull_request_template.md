@@ -4,6 +4,8 @@ Explicar a dificuldade anterior e o comportamento após a mudança.
 
 ## Issue
 
+Destino de entregas: `develop`. Promoção `develop` → `main` somente após testes e aprovação do proprietário.
+
 Closes #<numero>
 
 Issue geral relacionada: #<numero, se houver>
@@ -28,6 +30,7 @@ Informar impactos em dados antigos, backup, comportamento e limitações, quando
 
 ## Revisão final
 
+- [ ] Base é `develop` (ou este é um PR separado de promoção aprovado pelo proprietário).
 - [ ] Critérios de aceite da issue atendidos.
 - [ ] Diff contém apenas o escopo desta entrega.
 - [ ] Build e verificações pertinentes passaram, ou pendências estão explicitadas e o PR segue como draft.

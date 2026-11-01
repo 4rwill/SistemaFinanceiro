@@ -24,6 +24,8 @@ Fora do escopo:
 
 ## Dependências
 
+Implementar a partir de `develop` e abrir o PR contra `develop`. Aguardar testes e aprovação do proprietário antes de promover para `main`.
+
 Issue geral e issues que precisam ser integradas primeiro. Informar quando não houver.
 
 ## Referências de código
