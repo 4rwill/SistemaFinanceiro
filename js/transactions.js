@@ -1,6 +1,7 @@
 // transactions.js — Lógica de Criação, Edição e Exclusão de Transações
 
-import { db, saveData, selectedYear, MONTHS, getMonths } from './model.js';
+import { db, selectedYear, MONTHS, getMonths } from './model.js';
+import { saveChanges } from './save-controller.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
 
 let currentTransId = null;
@@ -161,41 +162,42 @@ export async function saveTransactionForm() {
 
     let targetHighlightId = currentTransId;
 
-    if (type === 'fixed') {
-        const isPaidInput = document.getElementById('trans-paid').checked;
+    const result = await saveChanges(() => {
+        if (type === 'fixed') {
+            const isPaidInput = document.getElementById('trans-paid').checked;
 
-        MONTHS.forEach(m => {
-            const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
-            const list = getMonths()[m].fixed;
-            let idx = -1;
+            MONTHS.forEach(m => {
+                const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
+                const list = getMonths()[m].fixed;
+                let idx = -1;
 
-            if (currentTransId && m === currentMonth) {
-                idx = list.findIndex(x => x.id === currentTransId);
-            } else if (originalDesc) {
-                idx = list.findIndex(x => x.desc === originalDesc);
-            }
+                if (currentTransId && m === currentMonth) {
+                    idx = list.findIndex(x => x.id === currentTransId);
+                } else if (originalDesc) {
+                    idx = list.findIndex(x => x.desc === originalDesc);
+                }
 
-            if (isChecked) {
-                const catValue = (document.getElementById('trans-cat').value || 'CONTAS').toUpperCase().trim();
-                const statusPago = (m === currentMonth) ? isPaidInput : false;
+                if (isChecked) {
+                    const catValue = (document.getElementById('trans-cat').value || 'CONTAS').toUpperCase().trim();
+                    const statusPago = (m === currentMonth) ? isPaidInput : false;
 
-                if (idx > -1) {
-                    list[idx].desc = desc;
-                    list[idx].val = val;
-                    list[idx].cat = catValue;
-                    if (m === currentMonth) {
-                        list[idx].paid = isPaidInput;
-                        targetHighlightId = list[idx].id;
+                    if (idx > -1) {
+                        list[idx].desc = desc;
+                        list[idx].val = val;
+                        list[idx].cat = catValue;
+                        if (m === currentMonth) {
+                            list[idx].paid = isPaidInput;
+                            targetHighlightId = list[idx].id;
+                        }
+                    } else {
+                        const newId = Date.now() + Math.random();
+                        if (m === currentMonth) targetHighlightId = newId;
+
+                        list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
                     }
                 } else {
-                    const newId = Date.now() + Math.random();
-                    if (m === currentMonth) targetHighlightId = newId;
-
-                    list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
+                    if (idx > -1) list.splice(idx, 1);
                 }
-            } else {
-                if (idx > -1) list.splice(idx, 1);
-            }
         });
     }
     else if (type === 'variable') {
@@ -238,7 +240,8 @@ export async function saveTransactionForm() {
         }
     }
 
-    await saveData();
+    });
+    if (!result) return;
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     closeTransactionModal();
 
@@ -261,14 +264,16 @@ export async function saveTransactionForm() {
 
 export async function delRow(month, type, idx) {
     if (confirm('Excluir item?')) {
-        getMonths()[month][type].splice(idx, 1);
-        await saveData();
+        const result = await saveChanges(() => getMonths()[month][type].splice(idx, 1));
+        if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     }
 }
 
 export async function toggleStatus(month, idx) {
-    getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
-    await saveData();
+    const result = await saveChanges(() => {
+        getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
+    });
+    if (!result) return;
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
 }
