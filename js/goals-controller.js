@@ -1,6 +1,7 @@
 // goals-controller.js — Lógica de Metas (Goals)
 
-import { db, saveData } from './model.js';
+import { db } from './model.js';
+import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
 
 let currentGoalId = null;
@@ -66,14 +67,16 @@ export async function saveGoalForm() {
     
     const newGoal = { id: currentGoalId || Date.now(), name, target, current, date, icon: selectedGoalIcon };
     
-    if (currentGoalId) { 
-        const idx = db.goals.findIndex(g => g.id === currentGoalId); 
-        if (idx > -1) db.goals[idx] = newGoal; 
-    } else {
-        db.goals.push(newGoal);
-    }
-    
-    await saveData();
+    const result = await saveChanges(() => {
+        if (currentGoalId) {
+            const idx = db.goals.findIndex(g => g.id === currentGoalId);
+            if (idx > -1) db.goals[idx] = newGoal;
+        } else {
+            db.goals.push(newGoal);
+        }
+
+    });
+    if (!result) return;
     closeGoalModal();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
 }
@@ -82,8 +85,8 @@ export async function deleteGoal(id) {
     if (confirm("Deseja realmente excluir esta meta?")) { 
         const idx = db.goals.findIndex(g => g.id === id); 
         if (idx > -1) { 
-            db.goals.splice(idx, 1); 
-            await saveData(); 
+            const result = await saveChanges(() => db.goals.splice(idx, 1));
+            if (!result) return;
             if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews(); 
         } 
     } 

@@ -1,6 +1,7 @@
 // cards-controller.js — Lógica de Cartões de Crédito e Faturas
 
-import { db, saveData, selectedYear, MONTHS } from './model.js';
+import { db, selectedYear, MONTHS } from './model.js';
+import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
@@ -68,14 +69,16 @@ export async function saveCardForm() {
     
     const cardData = { name, limit, closing, color: selectedCardColor };
     
-    if (currentCardId) { 
-        const idx = db.cards.findIndex(c => c.id === currentCardId); 
-        if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; 
-    } else { 
-        db.cards.push({ id: 'card_' + Date.now(), ...cardData }); 
-    }
-    
-    await saveData();
+    const result = await saveChanges(() => {
+        if (currentCardId) {
+            const idx = db.cards.findIndex(c => c.id === currentCardId);
+            if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData };
+        } else {
+            db.cards.push({ id: 'card_' + Date.now(), ...cardData });
+        }
+
+    });
+    if (!result) return;
     closeCardModal();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
 }
@@ -84,8 +87,8 @@ export async function deleteCard(id) {
     if (confirm("Excluir cartão? Isso não afeta as transações lançadas.")) {
         const idx = db.cards.findIndex(c => c.id === id);
         if (idx > -1) { 
-            db.cards.splice(idx, 1); 
-            await saveData(); 
+            const result = await saveChanges(() => db.cards.splice(idx, 1));
+            if (!result) return;
             if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews(); 
         }
     }
@@ -106,16 +109,15 @@ export async function payInvoice(cardId, amount) {
         );
         const activeMonth = activeMonthIndex > -1 ? MONTHS[activeMonthIndex] : MONTHS[dateObj.getMonth()];
 
-        db.years[selectedYear].months[activeMonth].variable.push({
+        const result = await saveChanges(() => db.years[selectedYear].months[activeMonth].variable.push({
             id: Date.now(),
             desc: `Pagamento Fatura ${cardName}`,
             val: amount,
             date: strDate,
             cat: 'Cartão de Crédito',
             method: 'debit'
-        });
-
-        await saveData();
+        }));
+        if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     }
 }

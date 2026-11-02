@@ -22,7 +22,7 @@ Seguir [CONTRIBUTING.md](../CONTRIBUTING.md) e o [plano detalhado](plano-experie
 
 ## Próximo trabalho
 
-Integrar o PR de documentação da #30. Depois, iniciar #31 em uma branch como `codex/fix-31-save-data-errors`, partindo da `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
+O PR de documentação #43 foi integrado em `develop`. A #31 está implementada na branch `codex/fix-31-save-data-errors`, com contrato descrito em [persistencia.md](../docs/persistencia.md); aguarda revisão e validação do proprietário. Após essa entrega, iniciar #32 a partir da `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
 
 ## Acompanhamento
 

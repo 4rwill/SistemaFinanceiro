@@ -16,10 +16,9 @@ import {
     loginGoogle,
     logoutGoogle,
     loadDataCloud,
-    saveData,
-    resetSystem,
     setModelHooks,
 } from './js/model.js';
+import { resetSystem } from './js/save-controller.js';
 
 import {
     setupUI,

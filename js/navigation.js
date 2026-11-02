@@ -1,6 +1,7 @@
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
-import { db, saveData, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { saveChanges } from './save-controller.js';
 import { ensureViewTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
@@ -160,14 +161,16 @@ export function handleImport(input) {
             if (!parsed.goals) parsed.goals = [];
             if (!parsed.cards) parsed.cards = [];
 
-            Object.assign(db, parsed);
-            await saveData();
+            const result = await saveChanges(() => setDb(parsed));
+            if (!result) return;
             refreshActiveViews();
-            alert("Dados importados e salvos na nuvem com sucesso!");
+            alert(result.storage === 'memory'
+                ? 'Dados importados na demonstração. Nenhuma alteração foi salva na nuvem.'
+                : 'Dados importados e salvos na nuvem com sucesso!');
         } catch (err) {
             alert("Erro ao ler o arquivo: " + err.message);
         }
-        input.value = '';
+        finally { input.value = ''; }
     };
     reader.readAsText(file);
 }

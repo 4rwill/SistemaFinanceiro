@@ -176,7 +176,7 @@ Começar pelo contrato de `saveData()` e pelo tratamento de erro no formulário 
 
 | Etapa | Status | Evidências / decisões |
 | --- | --- | --- |
-| 1. Confiança ao salvar e corrigir | Não iniciada | — |
+| 1. Confiança ao salvar e corrigir | Em desenvolvimento | #31: contrato de persistência e rollback implementados; revisão/validação pendentes. #32 e #33 ainda não iniciadas. Ver `docs/persistencia.md`. |
 | 2. Painel mensal | Não iniciada | — |
 | 3. Lançamento rápido | Não iniciada | — |
 | 4. Primeiro acesso | Não iniciada | — |
