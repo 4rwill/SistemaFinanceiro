@@ -612,6 +612,66 @@ select option {
     margin-bottom: 20px;
 }
 
+#trans-modal-overlay .input-clean[aria-invalid="true"] {
+    border-bottom-color: var(--danger) !important;
+}
+
+#trans-modal-overlay .modal-box {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+#trans-fields[aria-busy="true"] .category-chips { pointer-events: none; opacity: 0.65; }
+
+.field-error {
+    color: var(--danger);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    margin-top: 6px;
+}
+
+.field-error:empty { display: none; }
+
+.form-feedback {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    margin-top: 16px;
+    overflow-wrap: anywhere;
+}
+
+.form-feedback:empty { margin: 0; }
+.form-feedback[data-state="error"] { color: var(--danger); }
+.form-feedback[data-state="success"] { color: var(--success); }
+.form-feedback[data-state="saving"] { color: var(--primary); }
+
+.transaction-form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+#trans-modal-overlay button { min-height: 44px; }
+#trans-modal-overlay button:disabled { cursor: wait; opacity: 0.65; }
+#trans-modal-overlay .input-clean:disabled { opacity: 0.7; }
+#trans-modal-overlay button:focus-visible,
+#trans-modal-overlay .input-clean:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    #toast {
+        left: 12px;
+        right: 12px;
+        bottom: calc(90px + env(safe-area-inset-bottom));
+        max-width: calc(100vw - 24px);
+        padding: 12px 16px;
+        overflow-wrap: anywhere;
+    }
+}
+
 .form-group label {
     display: block;
     color: var(--text-muted);

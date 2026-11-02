@@ -2,7 +2,7 @@ import { db, MONTHS, saveData } from './model.js';
 
 // Fronteira de UI: inicialização usa saveData diretamente para propagar o erro
 // ao controle de acesso; ações HTML recebem null e não continuam o fluxo de sucesso.
-export async function saveChanges(change) {
+export async function saveChanges(change, { onError } = {}) {
   try {
     return await saveData(change);
   } catch (error) {
@@ -17,7 +17,9 @@ export async function saveChanges(change) {
       'app/access-denied': 'Seu acesso não está autorizado. Entre novamente para continuar.',
       'app/save-in-progress': 'Aguarde o salvamento atual antes de tentar novamente.',
     };
-    alert(messages[error.code] || 'Não foi possível salvar. Confira sua conexão e tente novamente. O preenchimento foi mantido.');
+    const message = messages[error.code] || 'Não foi possível salvar. Confira sua conexão e tente novamente. O preenchimento foi mantido.';
+    if (onError) onError(message);
+    else alert(message);
     return null;
   }
 }

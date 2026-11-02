@@ -20,7 +20,7 @@ Exceções síncronas nos hooks de UI são registradas separadamente: uma grava�
 
 `saveChanges(change)` em `js/save-controller.js` trata a rejeição para ações disparadas pelo HTML. Retorna o resultado em caso de sucesso ou `null` na falha. O chamador só fecha o formulário, mostra confirmação adicional ou recarrega a página quando recebe um resultado.
 
-O preenchimento permanece no DOM e pode ser reenviado. Em falhas, a interface ativa é atualizada com os dados restaurados. Respostas de uma sessão antiga são ignoradas pela interface. As mensagens ainda usam o mecanismo atual de alertas; a melhoria visual e os erros junto aos campos pertencem à #32.
+O preenchimento permanece no DOM e pode ser reenviado. Em falhas, a interface ativa é atualizada com os dados restaurados. Respostas de uma sessão antiga são ignoradas pela interface. `saveChanges(change, { onError })` permite ao formulário de lançamento mostrar a falha inline; sem esse callback, outras ações mantêm os alertas atuais. Ver [feedback-lancamentos.md](feedback-lancamentos.md).
 
 `loadDataCloud()` usa `saveData()` diretamente. Se a criação ou migração do documento falhar, o erro propaga para o controle de acesso e a aplicação não conclui a abertura com uma confirmação falsa.
 

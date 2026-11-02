@@ -86,6 +86,7 @@ export function escapeHTML(str) {
     .replace(/'/g, '&#039;');
 }
 
+let toastTimer;
 export function showToast({ storage = 'cloud' } = {}) {
   const t = document.getElementById('toast');
   if (t) {
@@ -93,7 +94,11 @@ export function showToast({ storage = 'cloud' } = {}) {
       ? '<i class="fas fa-desktop"></i> Alterado na demonstração; não salvo na nuvem'
       : '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
     t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 2000);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      t.classList.remove('show');
+      t.textContent = '';
+    }, 5000);
   }
 }
 
