@@ -3,12 +3,18 @@
 import { db, selectedYear, MONTHS, getMonths } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
+import {
+    isTransactionSaving, resetTransactionFeedback, validateTransaction,
+    beginTransactionSave, finishTransactionSave, showTransactionFeedback,
+} from './transaction-form.js';
 
 let currentTransId = null;
 let currentTransType = null;
 let originalDesc = null;
 
 export function openTransactionModal(type, id = null) {
+    if (isTransactionSaving()) return;
+    resetTransactionFeedback();
     const m = document.getElementById('month-select').value;
     const modal = document.getElementById('trans-modal-overlay');
 
@@ -130,6 +136,7 @@ export function openTransactionModal(type, id = null) {
         }
     }
     modal.classList.add('open');
+    document.getElementById('trans-desc').focus();
 }
 
 export function toggleMethodStyle(radio) {
@@ -140,6 +147,7 @@ export function toggleMethodStyle(radio) {
 }
 
 export function closeTransactionModal() {
+    if (isTransactionSaving()) return;
     document.getElementById('trans-modal-overlay').classList.remove('open');
 }
 
@@ -150,98 +158,108 @@ export function toggleAllMonths() {
 }
 
 export async function saveTransactionForm() {
+    if (isTransactionSaving()) return;
     const currentMonth = document.getElementById('month-select').value;
     const type = currentTransType;
-    const desc = document.getElementById('trans-desc').value;
+    const desc = document.getElementById('trans-desc').value.trim();
     const val = parseCurrency(document.getElementById('trans-val').value);
 
     const methodInput = document.querySelector('input[name="trans-method"]:checked');
     const method = methodInput ? methodInput.value : 'debit';
 
-    if (!desc || val <= 0) { alert('Preencha descrição e valor.'); return; }
+    if (!validateTransaction({ description: desc, value: val, type })) return;
 
     let targetHighlightId = currentTransId;
+    const operation = beginTransactionSave();
 
-    const result = await saveChanges(() => {
-        if (type === 'fixed') {
-            const isPaidInput = document.getElementById('trans-paid').checked;
+    let result;
+    try {
+        result = await saveChanges(() => {
+            if (type === 'fixed') {
+                const isPaidInput = document.getElementById('trans-paid').checked;
 
-            MONTHS.forEach(m => {
-                const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
-                const list = getMonths()[m].fixed;
-                let idx = -1;
+                MONTHS.forEach(m => {
+                    const isChecked = document.querySelector(`.month-check input[value="${m}"]`).checked;
+                    const list = getMonths()[m].fixed;
+                    let idx = -1;
 
-                if (currentTransId && m === currentMonth) {
-                    idx = list.findIndex(x => x.id === currentTransId);
-                } else if (originalDesc) {
-                    idx = list.findIndex(x => x.desc === originalDesc);
-                }
+                    if (currentTransId && m === currentMonth) {
+                        idx = list.findIndex(x => x.id === currentTransId);
+                    } else if (originalDesc) {
+                        idx = list.findIndex(x => x.desc === originalDesc);
+                    }
 
-                if (isChecked) {
-                    const catValue = (document.getElementById('trans-cat').value || 'CONTAS').toUpperCase().trim();
-                    const statusPago = (m === currentMonth) ? isPaidInput : false;
+                    if (isChecked) {
+                        const catValue = (document.getElementById('trans-cat').value || 'CONTAS').toUpperCase().trim();
+                        const statusPago = (m === currentMonth) ? isPaidInput : false;
 
-                    if (idx > -1) {
-                        list[idx].desc = desc;
-                        list[idx].val = val;
-                        list[idx].cat = catValue;
-                        if (m === currentMonth) {
-                            list[idx].paid = isPaidInput;
-                            targetHighlightId = list[idx].id;
+                        if (idx > -1) {
+                            list[idx].desc = desc;
+                            list[idx].val = val;
+                            list[idx].cat = catValue;
+                            if (m === currentMonth) {
+                                list[idx].paid = isPaidInput;
+                                targetHighlightId = list[idx].id;
+                            }
+                        } else {
+                            const newId = Date.now() + Math.random();
+                            if (m === currentMonth) targetHighlightId = newId;
+
+                            list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
                         }
                     } else {
-                        const newId = Date.now() + Math.random();
-                        if (m === currentMonth) targetHighlightId = newId;
-
-                        list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
+                        if (idx > -1) list.splice(idx, 1);
+                    }
+                });
+            }
+            else if (type === 'variable') {
+                if (currentTransId) {
+                    const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
+                    if (idx > -1) {
+                        getMonths()[currentMonth][type][idx].desc = desc;
+                        getMonths()[currentMonth][type][idx].val = val;
+                        getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
+                        getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
+                        getMonths()[currentMonth][type][idx].method = method;
                     }
                 } else {
-                    if (idx > -1) list.splice(idx, 1);
+                    targetHighlightId = Date.now() + Math.random();
+                    const newItem = {
+                        id: targetHighlightId,
+                        desc: desc,
+                        val: val,
+                        date: document.getElementById('trans-date').value,
+                        cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
+                        method: method
+                    };
+                    getMonths()[currentMonth][type].push(newItem);
                 }
-        });
-    }
-    else if (type === 'variable') {
-        if (currentTransId) {
-            const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
-            if (idx > -1) {
-                getMonths()[currentMonth][type][idx].desc = desc;
-                getMonths()[currentMonth][type][idx].val = val;
-                getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
-                getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
-                getMonths()[currentMonth][type][idx].method = method;
             }
-        } else {
-            targetHighlightId = Date.now() + Math.random();
-            const newItem = {
-                id: targetHighlightId,
-                desc: desc,
-                val: val,
-                date: document.getElementById('trans-date').value,
-                cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                method: method
-            };
-            getMonths()[currentMonth][type].push(newItem);
-        }
-    }
-    else if (type === 'income') {
-        if (currentTransId) {
-            const idx = getMonths()[currentMonth].income.findIndex(x => x.id === currentTransId);
-            if (idx > -1) {
-                getMonths()[currentMonth].income[idx].desc = desc;
-                getMonths()[currentMonth].income[idx].val = val;
+            else if (type === 'income') {
+                if (currentTransId) {
+                    const idx = getMonths()[currentMonth].income.findIndex(x => x.id === currentTransId);
+                    if (idx > -1) {
+                        getMonths()[currentMonth].income[idx].desc = desc;
+                        getMonths()[currentMonth].income[idx].val = val;
+                    }
+                } else {
+                    targetHighlightId = Date.now() + Math.random();
+                    getMonths()[currentMonth].income.push({
+                        id: targetHighlightId,
+                        desc: desc,
+                        val: val
+                    });
+                }
             }
-        } else {
-            targetHighlightId = Date.now() + Math.random();
-            getMonths()[currentMonth].income.push({
-                id: targetHighlightId,
-                desc: desc,
-                val: val
-            });
-        }
-    }
 
-    });
+        }, { onError: message => showTransactionFeedback(message, 'error') });
+    } finally {
+        if (!finishTransactionSave(operation)) result = null;
+    }
     if (!result) return;
+    showTransactionFeedback(result.storage === 'memory'
+        ? 'Lançamento adicionado à demonstração. Nenhum dado foi salvo na nuvem.'
+        : 'Lançamento salvo na nuvem.', 'success');
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     closeTransactionModal();
 

@@ -22,7 +22,7 @@ Seguir [CONTRIBUTING.md](../CONTRIBUTING.md) e o [plano detalhado](plano-experie
 
 ## Próximo trabalho
 
-O PR de documentação #43 foi integrado em `develop`. A #31 está implementada na branch `codex/fix-31-save-data-errors`, com contrato descrito em [persistencia.md](../docs/persistencia.md); aguarda revisão e validação do proprietário. Após essa entrega, iniciar #32 a partir da `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
+O PR #44 foi integrado em `develop` e a #31 foi aprovada pelo proprietário. A #32 está implementada em `codex/feat-32-saving-feedback`, com comportamento e evidências em [feedback-lancamentos.md](../docs/feedback-lancamentos.md); aguarda revisão e validação. Após sua aprovação, iniciar #33 na `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
 
 ## Acompanhamento
 

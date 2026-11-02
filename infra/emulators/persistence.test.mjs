@@ -12,6 +12,13 @@ let reloads = 0;
 globalThis.location = { reload: () => reloads++ };
 class Element {
   value = ''; checked = false; style = {}; innerHTML = ''; children = [];
+  textContent = ''; dataset = {}; disabled = false; attributes = new Map();
+  setAttribute(name, value) { this.attributes.set(name, value); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  getAttribute(name) { return this.attributes.get(name); }
+  addEventListener() {}
+  querySelectorAll() { return []; }
+  focus() {}
   classList = {
     values: new Set(),
     add(value) { this.values.add(value); },
@@ -131,7 +138,7 @@ await transactions.saveTransactionForm();
 assert.equal(model.getMonths()[month].income.length, 0);
 assert(element('trans-modal-overlay').classList.contains('open'));
 assert.equal(element('trans-desc').value, 'Receita de teste');
-assert.match(messages.at(-1), /acesso mudou/);
+assert.match(element('trans-feedback').textContent, /acesso mudou/);
 writeError = null;
 await transactions.saveTransactionForm();
 assert.equal(model.getMonths()[month].income.length, 1);

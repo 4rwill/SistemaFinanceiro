@@ -130,40 +130,48 @@
   </div>
 </div>
 
-<div id="trans-modal-overlay" class="modal-overlay">
-  <div class="modal-box">
+<div id="trans-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trans-modal-title">
+  <form class="modal-box" onsubmit="event.preventDefault(); saveTransactionForm()" novalidate>
     <h3 id="trans-modal-title" style="margin-bottom: 20px;">Nova Transação</h3>
 
+    <div id="trans-fields">
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
 
     <div class="form-group">
-      <label>Descrição</label>
+      <label for="trans-desc">Descrição</label>
       <input
         type="text"
         id="trans-desc"
+        aria-describedby="trans-desc-error"
+        required
         class="input-clean"
         placeholder="Ex: Conta de Luz"
         style="border-bottom: 1px solid #334155; padding: 10px 0;"
       />
+      <p id="trans-desc-error" class="field-error"></p>
     </div>
 
     <div class="form-group">
-      <label>Valor (R$)</label>
+      <label for="trans-val">Valor (R$)</label>
       <input
         type="text"
         inputmode="numeric"
         oninput="maskCurrency(this)"
         id="trans-val"
+        aria-describedby="trans-val-error"
+        required
         class="input-clean"
         placeholder="0,00"
         style="border-bottom: 1px solid #334155; padding: 10px 0;"
       />
+      <p id="trans-val-error" class="field-error"></p>
     </div>
 
     <div class="form-group" id="field-date" style="display: none;">
-      <label>Data</label>
-      <input type="date" id="trans-date" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+      <label for="trans-date">Data</label>
+      <input type="date" id="trans-date" aria-describedby="trans-date-error" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+      <p id="trans-date-error" class="field-error"></p>
     </div>
 
     <div class="form-group" id="field-method" style="display: none;">
@@ -178,7 +186,7 @@
     </div>
 
     <div class="form-group" id="field-cat" style="display: none;">
-      <label>Categoria</label>
+      <label for="trans-cat">Categoria</label>
       <input
         type="text"
         id="trans-cat"
@@ -245,11 +253,13 @@
       </div>
     </div>
 
-    <div style="display: flex; gap: 10px; margin-top: 30px;">
-      <button onclick="saveTransactionForm()" class="btn-save">Salvar</button>
-      <button onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
     </div>
-  </div>
+    <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="transaction-form-actions">
+      <button type="submit" id="trans-save" class="btn-save">Salvar</button>
+      <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+    </div>
+  </form>
 </div>
 
 <div id="mobile-menu-overlay" class="modal-overlay" style="align-items: flex-end;" onclick="closeMobileMenu()">
@@ -401,5 +411,5 @@
 </div>
 
 <input type="file" id="import-file" style="display: none;" accept=".json" onchange="handleImport(this)" />
-<div id="toast"><i class="fas fa-check-circle" style="color: var(--success);"></i> Dados Salvos</div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

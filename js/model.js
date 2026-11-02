@@ -34,6 +34,7 @@ export const {
 let licensed = false;
 let demoMode = false;
 let sessionRevision = 0;
+export function getSessionRevision() { return sessionRevision; }
 let pendingSave = null;
 export function setSessionAccess(value) { sessionRevision++; licensed = value; demoMode = false; }
 export function resetMemory() {
