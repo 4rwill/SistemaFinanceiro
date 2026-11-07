@@ -17,3 +17,11 @@ O teste automatizado usa dados fictícios e respostas controladas. A aprovação
 Revisão no navegador com demonstração local: confirmação com descrição e período, foco inicial em Cancelar, Tab para a ação de exclusão, remoção do registro e restauração por Desfazer, com foco no registro restaurado. Leitor de tela e aparelho físico não foram testados nesta entrega.
 
 ![Confirmação de exclusão](qa/33-confirmation.png)
+
+## Padrão visual de ações
+
+Escopo ampliado a pedido do proprietário: botões compartilhados do app financeiro e ações primárias de acesso/administração usam dourado suave, enquanto a marca preserva o amarelo existente. Cancelar tem superfície neutra; apenas a confirmação destrutiva usa vinho. Ícones de editar/excluir em lançamentos, metas e cartões compartilham borda discreta, cantos arredondados e foco visível; exclusão tem realce rosado ao hover e nome acessível.
+
+Lançamentos, cartões e metas seguem a ordem real no DOM **Cancelar → Salvar**, igual à ordem visual e de teclado. No desktop, as ações ficam alinhadas à direita; no celular dividem a largura. Foram conferidos no navegador os estados normal, foco e erro do formulário em 390px e a confirmação de exclusão no desktop. As suítes de regressão e o build continuam passando.
+
+![Cancelar e salvar no celular](qa/33-save-buttons.png)
