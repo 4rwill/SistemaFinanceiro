@@ -740,8 +740,8 @@ select option {
     flex: 1;
     padding: 12px;
     border-radius: 10px;
-    border: 1px solid #eadbb455;
-    background: var(--action-primary);
+    border: 1px solid var(--primary);
+    background: var(--primary);
     color: #0f172a;
     font: inherit;
     font-weight: 600;
@@ -750,7 +750,7 @@ select option {
 }
 
 .btn-save:hover {
-    background: var(--action-primary-hover);
+    background: #fcd34d;
 }
 
 .btn-cancel {
