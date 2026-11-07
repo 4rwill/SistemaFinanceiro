@@ -1,4 +1,5 @@
-import { db, MONTHS, getMonths, selectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { annualSummary, cardInvoice } from './finance.js';
+import { db, MONTHS, getMonths, selectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 
 const transactionPages = new Map();
@@ -251,57 +252,16 @@ export async function ensureInitialTemplatesLoaded() {
 }
 
 export function renderDashboard() {
-  let totalInc = 0,
-    totalExpPaid = 0,
-    totalExpCommitted = 0;
-  const labels = [];
-  const dInc = [];
-  const dExp = [];
-
-  const thisYear = new Date().getFullYear();
-  const isPastYear = selectedYear < thisYear;
-  const isFutureYear = selectedYear > thisYear;
-  // Para ano passado: contabiliza todos os 12 meses
-  // Para ano atual: contabiliza até o mês corrente
-  // Para ano futuro: não contabiliza nada (todos os dados são projeção)
-  const currentMonthIndex = isPastYear ? 12 : (isFutureYear ? -1 : new Date().getMonth());
-
-  const months = getMonths();
-  MONTHS.forEach((m, index) => {
-    const d = months[m];
-    const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-
-    const varTotal = d.variable.reduce((a, b) => a + Number(b.val), 0);
-
-    const fixedPaid = d.fixed.filter((x) => x.paid).reduce((a, b) => a + Number(b.val), 0);
-    const fixedTotal = d.fixed.reduce((a, b) => a + Number(b.val), 0);
-
-    const expPaid = fixedPaid + varTotal;
-    const expCommitted = fixedTotal + varTotal;
-
-    if (index < currentMonthIndex) {
-      // Meses passados: usa despesa efetivamente paga (realizada)
-      totalInc += inc;
-      totalExpPaid += expPaid;
-      totalExpCommitted += expPaid;
-    } else if (index === currentMonthIndex) {
-      // Mês atual: usa projeção (fixos totais + variáveis) para o comprometido
-      totalInc += inc;
-      totalExpPaid += expPaid;
-      totalExpCommitted += expCommitted;
-    }
-
-    labels.push(m.substr(0, 3).toUpperCase());
-    dInc.push(inc);
-    dExp.push(expPaid);
-  });
-
+  const summary = annualSummary(db, selectedYear);
+  const totalInc = summary.income, totalExpPaid = summary.cashExpenses;
+  const labels = MONTHS.map(month => month.slice(0, 3).toUpperCase());
+  const dInc = summary.months.map(month => month.income);
+  const dExp = summary.months.map(month => month.cashExpenses);
   document.getElementById('kpi-total-inc').innerText = formatBRL(totalInc);
   document.getElementById('kpi-total-exp').innerText = formatBRL(totalExpPaid);
 
-  const previousYearsBalance = getAccumulatedBalanceUpToYear(selectedYear);
-  const balanceReal = previousYearsBalance + totalInc - totalExpPaid;
-  const balanceCommitted = previousYearsBalance + totalInc - totalExpCommitted;
+  const balanceReal = summary.balance;
+  const balanceCommitted = summary.projectedBalance;
 
   document.getElementById('kpi-total-balance').innerText = formatBRL(balanceReal);
 
@@ -311,7 +271,7 @@ export function renderDashboard() {
     kpiCommitted.style.color = balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
   }
 
-  const rate = totalInc > 0 ? ((balanceReal / totalInc) * 100).toFixed(1) : 0;
+  const rate = totalInc > 0 ? (((totalInc - totalExpPaid) / totalInc) * 100).toFixed(1) : 0;
   document.getElementById('kpi-rate').innerHTML = `
         ${formatPercent(rate)}
         <div style="font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 5px;">
@@ -708,9 +668,6 @@ export function renderCards() {
 
   const currentMonthName = document.getElementById('month-select').value;
   const currentIdx = MONTHS.indexOf(currentMonthName);
-  const prevIdx = (currentIdx - 1 + 12) % 12;
-  const prevMonthName = MONTHS[prevIdx];
-
   if (!db.cards || db.cards.length === 0) {
     container.innerHTML =
       '<p style="color:var(--text-muted); grid-column:1/-1; text-align:center; padding: 20px;">Nenhum cartão cadastrado.</p>';
@@ -719,28 +676,9 @@ export function renderCards() {
 
   db.cards.forEach((card) => {
     const closingDay = Number(card.closing) || 31;
-
-    const months = getMonths();
-    const prevMonthTotal = months[prevMonthName].variable
-      .filter((item) => {
-        if (item.method !== card.id) return false;
-        if (!item.date) return false;
-        const day = parseInt(item.date.split('-')[2]);
-        return day > closingDay;
-      })
-      .reduce((sum, item) => sum + Number(item.val), 0);
-
-    const currentMonthTotal = months[currentMonthName].variable
-      .filter((item) => {
-        if (item.method !== card.id) return false;
-        if (!item.date) return false;
-        const day = parseInt(item.date.split('-')[2]);
-        return day <= closingDay;
-      })
-      .reduce((sum, item) => sum + Number(item.val), 0);
-
-    const invoiceTotal = prevMonthTotal + currentMonthTotal;
-    const available = card.limit - invoiceTotal;
+    const invoice = cardInvoice(db, card, selectedYear, currentIdx);
+    const invoiceTotal = invoice.total;
+    const available = invoice.available;
     const pct = card.limit > 0 ? Math.min(100, (invoiceTotal / card.limit) * 100) : 0;
     const progressColor = available < 0 ? 'var(--danger)' : '#fff';
 

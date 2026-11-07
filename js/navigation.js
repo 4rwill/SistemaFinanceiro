@@ -1,6 +1,7 @@
+import { monthlySummary } from './finance.js';
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
-import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { ensureViewTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
 
@@ -219,40 +220,13 @@ export function updateCalculations() {
 
     if (!document.getElementById('m-prev-balance')) return;
 
-    let previousBalanceReal = getAccumulatedBalanceUpToYear(selectedYear);
-
-    for (let i = 0; i < currentIndex; i++) {
-        const m = MONTHS[i];
-        const d = getMonths()[m];
-
-        const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-        const fixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-
-        const expVar = d.variable.reduce((a, b) => {
-            if (!b.method || b.method === 'debit') return a + Number(b.val);
-            return a;
-        }, 0);
-
-        previousBalanceReal += (inc - (fixedPaid + expVar));
-    }
-
     const currentData = getMonths()[currentMonthName];
-    const currentInc = currentData.income.reduce((a, b) => a + Number(b.val), 0);
-
-    const currentFixedPaid = currentData.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-    const currentFixedTotal = currentData.fixed.reduce((a, b) => a + Number(b.val), 0);
-
-    const currentVar = currentData.variable.reduce((a, b) => {
-        if (!b.method || b.method === 'debit') return a + Number(b.val);
-        return a;
-    }, 0);
-
-    const currentExpPaid = currentFixedPaid + currentVar;
-    const currentExpCommitted = currentFixedTotal + currentVar;
-
-    const totalBalanceReal = previousBalanceReal + currentInc - currentExpPaid;
-    const totalBalanceCommitted = previousBalanceReal + currentInc - currentExpCommitted;
-
+    const totals = monthlySummary(db, selectedYear, currentIndex);
+    const previousBalanceReal = totals.previousBalance;
+    const currentInc = totals.income;
+    const currentExpPaid = totals.cashExpenses;
+    const totalBalanceReal = totals.balance;
+    const totalBalanceCommitted = totals.projectedBalance;
     document.getElementById('m-prev-balance').innerText = formatBRL(previousBalanceReal);
     document.getElementById('m-balance').innerText = formatBRL(totalBalanceReal);
 

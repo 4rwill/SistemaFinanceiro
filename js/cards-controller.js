@@ -3,6 +3,7 @@
 import { db, selectedYear, MONTHS } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
+import { cardInvoice } from './finance.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
 // usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
@@ -95,15 +96,19 @@ export async function deleteCard(id) {
 }
 
 export async function payInvoice(cardId, amount) {
+    const card = db.cards.find(item => item.id === cardId);
+    const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
+    if (!card || monthIndex < 0) return;
+    amount = cardInvoice(db, card, selectedYear, monthIndex).total;
+    if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
     if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
         const cardObj = db.cards.find(c => c.id === cardId);
         const cardName = cardObj ? cardObj.name : 'Cartão';
         
         const dateObj = new Date();
-        const strDate = dateObj.toISOString().split('T')[0];
+        const strDate = `${selectedYear}-${String(monthIndex + 1).padStart(2, '0')}-01`;
 
-        // Certifica-se que está inserindo no ano e mês correntes da view,
-        // mas marcando a transação como 'Hoje'
+        // O lançamento pertence ao período da fatura; não usa uma data de outro mês.
         const activeMonthIndex = MONTHS.findIndex(
             m => document.getElementById('month-select').value === m
         );
@@ -115,7 +120,8 @@ export async function payInvoice(cardId, amount) {
             val: amount,
             date: strDate,
             cat: 'Cartão de Crédito',
-            method: 'debit'
+            method: 'debit',
+            invoicePayment: { cardId, year: selectedYear, month: monthIndex },
         }));
         if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
