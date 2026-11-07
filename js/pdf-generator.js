@@ -1,5 +1,6 @@
+import { monthlySummary } from './finance.js';
 // pdf-generator.js — Módulo responsável pela geração de relatórios PDF
-import { MONTHS, selectedYear, getMonths } from './model.js';
+import { db, MONTHS, selectedYear, getMonths } from './model.js';
 import { formatBRL, setPrivacyBypass } from './view.js';
 
 // --- GERAÇÃO DE RELATÓRIO PDF CORPORATIVO (DESIGN PREMIUM) ---
@@ -21,29 +22,11 @@ export function generatePDF() {
 
         // --- CÁLCULOS DO RESUMO (Com Histórico e Cartões) ---
         const currentIndex = MONTHS.indexOf(currentMonth);
-        let previousBalanceReal = 0;
-
-        // Meses anteriores: apenas saldo REAL (baseado no que foi efetivamente pago)
-        for (let i = 0; i < currentIndex; i++) {
-            const m = MONTHS[i];
-            const d = getMonths()[m];
-            const pastInc = d.income.reduce((a, b) => a + Number(b.val), 0);
-            const pastFixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-            const pastVar = d.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
-
-            previousBalanceReal += (pastInc - (pastFixedPaid + pastVar));
-        }
-
-        const currentInc = data.income.reduce((a, b) => a + Number(b.val), 0);
-        const currentFixedPaid = data.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-        const currentFixedTotal = data.fixed.reduce((a, b) => a + Number(b.val), 0);
-        const currentVar = data.variable.reduce((a, b) => (!b.method || b.method === 'debit') ? a + Number(b.val) : a, 0);
-
-        const currentExpPaid = currentFixedPaid + currentVar;
-        const currentExpCommitted = currentFixedTotal + currentVar;
-
-        const balanceReal = previousBalanceReal + currentInc - currentExpPaid;
-
+        const totals = monthlySummary(db, selectedYear, currentIndex);
+        const previousBalanceReal = totals.previousBalance;
+        const currentInc = totals.income;
+        const currentExpPaid = totals.cashExpenses;
+        const balanceReal = totals.balance;
         // ==========================================
         // 🎨 INÍCIO DO DESIGN DO PDF
         // ==========================================
@@ -105,7 +88,7 @@ export function generatePDF() {
         doc.setFontSize(10);
         doc.setFont("helvetica", "italic");
         doc.setTextColor(100, 116, 139);
-        doc.text(`* Saldo Comprometido (Considerando contas pendentes do mês): ${formatBRL(previousBalanceReal + currentInc - currentExpCommitted)}`, 14, currentY);
+        doc.text(`* Saldo Comprometido (Considerando fixas pendentes do mês e saldo de cartões): ${formatBRL(totals.projectedBalance)}`, 14, currentY);
 
         currentY += 15;
 

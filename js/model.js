@@ -2,20 +2,8 @@
 
 // --- CONFIGURAÇÃO E DADOS ---
 export const DB_KEY = 'SIP_FINANCE_V3';
-export const MONTHS = [
-  'janeiro',
-  'fevereiro',
-  'marco',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
+import { MONTHS, monthlySummary } from './finance.js';
+export { MONTHS };
 
 // --- FIREBASE SETUP (O NOVO MOTOR) ---
 // Pega as ferramentas que carregamos no HTML (window.SIP_FIREBASE)
@@ -122,31 +110,7 @@ export function getAvailableYears() {
 
 // Retorna o saldo histórico acumulado de todos os anos anteriores ao ano alvo
 export function getAccumulatedBalanceUpToYear(targetYear) {
-  let accumulated = 0;
-  if (!db.years) return 0;
-
-  const previousYears = Object.keys(db.years)
-    .map(Number)
-    .filter((y) => y < targetYear)
-    .sort((a, b) => a - b);
-
-  previousYears.forEach((y) => {
-    const monthsData = db.years[y].months;
-    if (!monthsData) return;
-    MONTHS.forEach((m) => {
-      const d = monthsData[m];
-      if (!d) return;
-      const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-      const fixedPaid = d.fixed.filter((x) => x.paid).reduce((a, b) => a + Number(b.val), 0);
-      const expVar = d.variable.reduce((a, b) => {
-        if (!b.method || b.method === 'debit') return a + Number(b.val);
-        return a;
-      }, 0);
-      accumulated += inc - (fixedPaid + expVar);
-    });
-  });
-
-  return accumulated;
+  return monthlySummary(db, targetYear, -1).balance;
 }
 
 // Permite substituir o conteúdo do db sem reatribuir o binding do módulo
