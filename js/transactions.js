@@ -2,6 +2,7 @@
 
 import { db, selectedYear, MONTHS, getMonths } from './model.js';
 import { saveChanges } from './save-controller.js';
+import { requestDeletion } from './deletion-controller.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
 import {
     isTransactionSaving, resetTransactionFeedback, validateTransaction,
@@ -281,11 +282,7 @@ export async function saveTransactionForm() {
 }
 
 export async function delRow(month, type, idx) {
-    if (confirm('Excluir item?')) {
-        const result = await saveChanges(() => getMonths()[month][type].splice(idx, 1));
-        if (!result) return;
-        if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
-    }
+    requestDeletion(month, type, idx);
 }
 
 export async function toggleStatus(month, idx) {

@@ -8,6 +8,10 @@
     --bg-hover: rgba(51, 65, 85, 0.5);
 
     --primary: #fbbf24;
+    --action-primary: var(--primary);
+    --action-primary-hover: #fcd34d;
+    --action-border: #46536a;
+    --action-danger: #7c3542;
     /* Amber 400 (Gold) */
     --primary-glow: rgba(251, 191, 36, 0.2);
 
@@ -633,6 +637,21 @@ select option {
 
 .field-error:empty { display: none; }
 
+.delete-description { font-weight: 600; margin: 20px 0 10px; overflow-wrap: anywhere; }
+#delete-period, #delete-warning { color: var(--text-muted); line-height: 1.5; margin: 10px 0; }
+#delete-modal-overlay button, .delete-undo button { min-height: 44px; }
+#delete-modal-overlay button:focus-visible, .delete-undo button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+#delete-modal-overlay button:disabled, .delete-undo button:disabled { opacity: 0.6; cursor: wait; }
+.delete-undo {
+    position: fixed; bottom: calc(100px + env(safe-area-inset-bottom)); right: 20px;
+    z-index: 2100; width: min(360px, calc(100vw - 32px)); padding: 16px;
+    background: var(--bg-card); border: 1px solid var(--primary); border-radius: 12px;
+    box-shadow: 0 8px 30px #0008; overflow-wrap: anywhere;
+}
+.delete-undo[hidden] { display: none; }
+.delete-undo small { display: block; color: var(--text-muted); margin: 8px 0; }
+.delete-undo button { width: 100%; }
+
 .form-feedback {
     color: var(--text-muted);
     font-size: 0.9rem;
@@ -720,34 +739,53 @@ select option {
 .btn-save {
     flex: 1;
     padding: 12px;
-    border-radius: 8px;
-    border: none;
+    border-radius: 10px;
+    border: 1px solid var(--primary);
     background: var(--primary);
     color: #0f172a;
-    font-weight: bold;
+    font: inherit;
+    font-weight: 600;
     cursor: pointer;
     transition: filter 0.2s;
 }
 
 .btn-save:hover {
-    filter: brightness(1.1);
+    background: #fcd34d;
 }
 
 .btn-cancel {
     flex: 1;
     padding: 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: #fe5858;
-    color: #0f172a;
-    font-weight: bold;
+    border-radius: 10px;
+    border: 1px solid var(--action-border);
+    background: #ffffff04;
+    color: var(--text-main);
+    font: inherit;
+    font-weight: 500;
     cursor: pointer;
     transition: background 0.2s;
 }
 
 .btn-cancel:hover {
-    background: rgb(254, 74, 74);
+    background: #ffffff0c;
+    border-color: #64748b;
 }
+
+.btn-danger {
+    flex: 1; padding: 12px 18px; border-radius: 10px;
+    background: var(--action-danger); color: #fff1f2; border: 1px solid #bd657470;
+    font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.btn-danger:hover:not(:disabled) { background: #914251; border-color: #d08290; }
+.btn-save, .btn-cancel, .btn-danger { min-height: 44px; line-height: 1.35; touch-action: manipulation; }
+.btn-save:disabled, .btn-cancel:disabled, .btn-danger:disabled { opacity: .5; cursor: wait; }
+.btn-save:focus-visible, .btn-cancel:focus-visible, .btn-danger:focus-visible,
+.btn-icon:focus-visible, .btn-card-action:focus-visible, .btn-small-action:focus-visible {
+    outline: 2px solid var(--action-primary); outline-offset: 3px;
+}
+.transaction-form-actions { justify-content: flex-end; padding-top: 16px; border-top: 1px solid #ffffff0d; }
+.transaction-form-actions > button { flex: 0 1 auto; min-width: 112px; }
+@media (max-width: 600px) { .transaction-form-actions > button { flex: 1; min-width: 0; } }
 
 /* Grid de Meses */
 .month-grid {
@@ -1987,4 +2025,22 @@ td:first-child {
         font-size: 0.7rem;
         padding: 2px 8px;
     }
+}
+
+/* Ações compactas: mesma linguagem em listas, metas e cartões. */
+.btn-icon, .btn-card-action, .btn-small-action {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; min-width: 40px; border-radius: 10px;
+    border: 1px solid #94a3b828; background: #94a3b808;
+    color: #b9c5d6; margin-left: 0; padding: 8px;
+    font-size: .9rem; cursor: pointer;
+    transition: color .15s, background .15s, border-color .15s;
+}
+.btn-icon:hover, .btn-card-action:hover, .btn-small-action:hover {
+    color: var(--text-main); background: #94a3b81c; border-color: #94a3b852; transform: none;
+}
+.btn-icon-danger { color: #cba5ad; }
+.btn-icon-danger:hover { color: #fecdd3; background: #be53651f; border-color: #be536566; }
+@media (pointer: coarse) {
+    .btn-icon, .btn-card-action, .btn-small-action { width:44px; height:44px; min-width:44px; }
 }

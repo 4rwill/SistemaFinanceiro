@@ -63,9 +63,9 @@
         </div>
       </div>
     </div>
-    <div style="display: flex; gap: 10px; margin-top: 20px;">
-      <button onclick="saveCardForm()" class="btn-save">Salvar</button>
-      <button onclick="closeCardModal()" class="btn-cancel">Cancelar</button>
+    <div class="transaction-form-actions">
+      <button type="button" onclick="closeCardModal()" class="btn-cancel">Cancelar</button>
+      <button type="button" onclick="saveCardForm()" class="btn-save">Salvar</button>
     </div>
   </div>
 </div>
@@ -123,9 +123,9 @@
         <div class="icon-option" onclick="selectIcon(this, 'fa-graduation-cap')"><i class="fas fa-graduation-cap"></i></div>
       </div>
     </div>
-    <div style="display: flex; gap: 10px; margin-top: 20px;">
-      <button onclick="saveGoalForm()" class="btn-save">Salvar</button>
-      <button onclick="closeGoalModal()" class="btn-cancel">Cancelar</button>
+    <div class="transaction-form-actions">
+      <button type="button" onclick="closeGoalModal()" class="btn-cancel">Cancelar</button>
+      <button type="button" onclick="saveGoalForm()" class="btn-save">Salvar</button>
     </div>
   </div>
 </div>
@@ -256,8 +256,8 @@
     </div>
     <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transaction-form-actions">
-      <button type="submit" id="trans-save" class="btn-save">Salvar</button>
       <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+      <button type="submit" id="trans-save" class="btn-save">Salvar</button>
     </div>
   </form>
 </div>
@@ -411,5 +411,23 @@
 </div>
 
 <input type="file" id="import-file" style="display: none;" accept=".json" onchange="handleImport(this)" />
+<div id="delete-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description delete-period delete-warning" tabindex="-1">
+  <div class="modal-box">
+    <h3 id="delete-title">Excluir lançamento?</h3>
+    <p id="delete-description" class="delete-description"></p>
+    <p id="delete-period"></p>
+    <p id="delete-warning"></p>
+    <p id="delete-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="transaction-form-actions">
+      <button type="button" id="delete-cancel" class="btn-cancel">Cancelar</button>
+      <button type="button" id="delete-confirm" class="btn-danger">Excluir lançamento</button>
+    </div>
+  </div>
+</div>
+<section id="delete-undo" class="delete-undo" hidden aria-label="Exclusão de lançamento">
+  <div role="status" aria-live="polite" aria-atomic="true"><span id="delete-undo-message"></span></div>
+  <small id="delete-undo-time"></small>
+  <button type="button" id="delete-undo-button" class="btn-save">Desfazer</button>
+</section>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

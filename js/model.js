@@ -34,11 +34,20 @@ export const {
 let licensed = false;
 let demoMode = false;
 let sessionRevision = 0;
+const sessionListeners = new Set();
+export function onSessionChange(listener) {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+function advanceSession() {
+  sessionRevision++;
+  sessionListeners.forEach(listener => listener());
+}
 export function getSessionRevision() { return sessionRevision; }
 let pendingSave = null;
-export function setSessionAccess(value) { sessionRevision++; licensed = value; demoMode = false; }
+export function setSessionAccess(value) { advanceSession(); licensed = value; demoMode = false; }
 export function resetMemory() {
-  sessionRevision++;
+  advanceSession();
   Object.keys(db).forEach(key => delete db[key]);
   Object.assign(db, { years: { [new Date().getFullYear()]: { months: createEmptyMonths() } }, goals: [], cards: [] });
 }
@@ -185,7 +194,7 @@ export function setModelHooks(hooks = {}) {
 // Mantém a lógica de observer no Model, mas permite que o Controller lide com UI via callbacks
 export function startAuthObserver(handler) {
   return onAuthStateChanged(auth, async (user) => {
-    sessionRevision++;
+    advanceSession();
     currentUser = user || null;
     await handler(user || null);
   });

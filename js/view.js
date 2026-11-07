@@ -486,8 +486,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -535,8 +535,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -558,8 +558,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td style="color:var(--success)">${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -656,8 +656,8 @@ export function renderGoals() {
     card.className = 'goal-card';
     card.innerHTML = `
             <div class="card-actions">
-                <button class="btn-icon" onclick="openGoalModal(${g.id})"><i class="fas fa-pencil-alt"></i></button>
-                <button class="btn-icon" style="color:var(--danger)" onclick="deleteGoal(${g.id})"><i class="fas fa-trash"></i></button>
+                <button class="btn-icon" aria-label="Editar meta" title="Editar meta" onclick="openGoalModal(${g.id})"><i class="fas fa-pencil-alt"></i></button>
+                <button class="btn-icon btn-icon-danger" aria-label="Excluir meta" title="Excluir meta" onclick="deleteGoal(${g.id})"><i class="fas fa-trash"></i></button>
             </div>
             <div>
                 <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
@@ -753,7 +753,7 @@ export function renderCards() {
                 <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${card.name}</div>
                 <div style="display:flex; gap: 8px;">
                     <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                    <button onclick="deleteCard('${card.id}')" class="btn-card-action" title="Excluir"><i class="fas fa-trash"></i></button>
+                    <button onclick="deleteCard('${card.id}')" class="btn-card-action btn-icon-danger" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
             <div style="margin-top:20px;">
