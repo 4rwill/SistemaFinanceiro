@@ -157,6 +157,7 @@ assert.equal(element('trans-desc').value, 'Aluguel editado');
 await transactions.toggleStatus(month, 0);
 assert.equal(model.getMonths()[month].fixed[0].paid, false);
 await transactions.delRow(month, 'income', 0);
+await (await import('../../js/deletion-controller.js')).confirmDeletion();
 assert.equal(model.getMonths()[month].income.length, 1);
 writeError = null;
 await transactions.saveTransactionForm();

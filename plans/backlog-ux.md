@@ -22,6 +22,8 @@ Seguir [CONTRIBUTING.md](../CONTRIBUTING.md) e o [plano detalhado](plano-experie
 
 ## Próximo trabalho
 
+A #32 foi aprovada pelo proprietário. A #33 está implementada em `codex/feat-33-delete-undo`, aguardando revisão e validação. Ver [exclusao-lancamentos.md](../docs/exclusao-lancamentos.md).
+
 O PR #44 foi integrado em `develop` e a #31 foi aprovada pelo proprietário. A #32 está implementada em `codex/feat-32-saving-feedback`, com comportamento e evidências em [feedback-lancamentos.md](../docs/feedback-lancamentos.md); aguarda revisão e validação. Após sua aprovação, iniciar #33 na `develop` atualizada. Criar as demais branches somente quando as respectivas issues começarem.
 
 ## Acompanhamento
