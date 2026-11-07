@@ -20,8 +20,8 @@ Revisão no navegador com demonstração local: confirmação com descrição e 
 
 ## Padrão visual de ações
 
-Escopo ampliado a pedido do proprietário: botões compartilhados do app financeiro e ações primárias de acesso/administração usam dourado suave, enquanto a marca preserva o amarelo existente. Cancelar tem superfície neutra; apenas a confirmação destrutiva usa vinho. Ícones de editar/excluir em lançamentos, metas e cartões compartilham borda discreta, cantos arredondados e foco visível; exclusão tem realce rosado ao hover e nome acessível.
+Escopo ampliado a pedido do proprietário: botões principais do app financeiro e ações primárias de login/administração usam o amarelo original da marca. Cancelar tem superfície neutra; apenas a confirmação destrutiva usa vinho. Ícones de editar/excluir em lançamentos, metas e cartões compartilham borda discreta, cantos arredondados e foco visível; exclusão tem realce rosado ao hover e nome acessível.
 
 Lançamentos, cartões e metas seguem a ordem real no DOM **Cancelar → Salvar**, igual à ordem visual e de teclado. No desktop, as ações ficam alinhadas à direita; no celular dividem a largura. Foram conferidos no navegador os estados normal, foco e erro do formulário em 390px e a confirmação de exclusão no desktop. As suítes de regressão e o build continuam passando.
 
-![Cancelar e salvar no celular](qa/33-save-buttons.png)
+A captura `qa/33-save-buttons.png` registra a avaliação inicial de layout; a cor final das ações principais foi restaurada para o amarelo original por solicitação do proprietário.

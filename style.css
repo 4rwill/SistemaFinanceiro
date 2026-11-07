@@ -8,8 +8,8 @@
     --bg-hover: rgba(51, 65, 85, 0.5);
 
     --primary: #fbbf24;
-    --action-primary: #dec991;
-    --action-primary-hover: #eadbb4;
+    --action-primary: var(--primary);
+    --action-primary-hover: #fcd34d;
     --action-border: #46536a;
     --action-danger: #7c3542;
     /* Amber 400 (Gold) */
