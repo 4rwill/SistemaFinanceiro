@@ -1,5 +1,5 @@
-import { annualSummary, cardInvoice } from './finance.js';
-import { db, MONTHS, getMonths, selectedYear } from './model.js';
+import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
+import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 
 const transactionPages = new Map();
@@ -209,9 +209,9 @@ export function scrollToAndHighlight(id, type, opts = {}) {
 
 export async function setupUI({ viewState, updateCalculations } = {}) {
   const hoje = new Date();
-  const isCurrentYear = selectedYear === hoje.getFullYear();
-  // Se for o ano atual seleciona o mês corrente; para outros anos inicia em janeiro
-  const nomeMes = isCurrentYear ? MONTHS[hoje.getMonth()] : 'janeiro';
+  // Cada abertura de conta/demonstração começa no período atual.
+  setSelectedYear(hoje.getFullYear());
+  const nomeMes = MONTHS[hoje.getMonth()];
 
   const select = document.getElementById('month-select');
   if (select) select.value = nomeMes;
@@ -252,11 +252,19 @@ export async function ensureInitialTemplatesLoaded() {
 }
 
 export function renderDashboard() {
-  const summary = annualSummary(db, selectedYear);
+  const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
+  const summary = monthlySummary(db, selectedYear, monthIndex);
+  const annual = annualSummary(db, selectedYear);
+  const monthLabel = monthIndex === 2 ? 'Março' : MONTHS[monthIndex].replace(/^./, c => c.toUpperCase());
+  document.getElementById('dashboard-period').innerText = monthLabel + ' de ' + selectedYear;
+  document.getElementById('annual-chart-title').innerText = 'Movimentação de ' + selectedYear;
+  document.getElementById('kpi-previous-balance').innerText = formatBRL(summary.previousBalance);
+  document.getElementById('kpi-fixed-pending').innerText = formatBRL(summary.fixedPending);
+  document.getElementById('kpi-credit-outstanding').innerText = formatBRL(summary.creditOutstanding);
   const totalInc = summary.income, totalExpPaid = summary.cashExpenses;
   const labels = MONTHS.map(month => month.slice(0, 3).toUpperCase());
-  const dInc = summary.months.map(month => month.income);
-  const dExp = summary.months.map(month => month.cashExpenses);
+  const dInc = annual.months.map(month => month.income);
+  const dExp = annual.months.map(month => month.cashExpenses);
   document.getElementById('kpi-total-inc').innerText = formatBRL(totalInc);
   document.getElementById('kpi-total-exp').innerText = formatBRL(totalExpPaid);
 
@@ -268,22 +276,20 @@ export function renderDashboard() {
   const kpiCommitted = document.getElementById('kpi-committed-balance');
   if (kpiCommitted) {
     kpiCommitted.innerText = formatBRL(balanceCommitted);
-    kpiCommitted.style.color = balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
+    kpiCommitted.style.color = !isPrivacyMode && balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
   }
 
-  const rate = totalInc > 0 ? (((totalInc - totalExpPaid) / totalInc) * 100).toFixed(1) : 0;
-  document.getElementById('kpi-rate').innerHTML = `
-        ${formatPercent(rate)}
-        <div style="font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 5px;">
-            ${formatBRL(balanceReal)}
-        </div>
-    `;
+  document.getElementById('dashboard-chart-content').hidden = isPrivacyMode;
+  document.getElementById('dashboard-chart-privacy').hidden = !isPrivacyMode;
+  if (window.mainChartInst) { window.mainChartInst.destroy(); window.mainChartInst = null; }
+  document.querySelectorAll('#custom-legend button').forEach(button => {
+    button.classList.remove('hidden'); button.setAttribute('aria-pressed', 'true');
+  });
+  if (isPrivacyMode) return;
 
   const chartCanvas = document.getElementById('mainChart');
   if (chartCanvas) {
     const ctx = chartCanvas.getContext('2d');
-    if (window.mainChartInst) window.mainChartInst.destroy();
-
     window.mainChartInst = new Chart(ctx, {
       type: 'bar',
       data: {
@@ -291,7 +297,7 @@ export function renderDashboard() {
         datasets: [
           {
             type: 'line',
-            label: 'Saldo do Mês',
+            label: 'Resultado do mês',
             data: dInc.map((v, i) => v - dExp[i]),
             borderColor: '#fbbf24',
             backgroundColor: '#fbbf24',
@@ -302,7 +308,7 @@ export function renderDashboard() {
           },
           {
             type: 'bar',
-            label: 'Receitas',
+            label: 'Entradas',
             data: dInc,
             backgroundColor: 'rgba(52, 211, 153, 0.8)',
             borderRadius: 4,
@@ -310,7 +316,7 @@ export function renderDashboard() {
           },
           {
             type: 'bar',
-            label: 'Despesas',
+            label: 'Saídas pagas',
             data: dExp,
             backgroundColor: 'rgba(248, 113, 113, 0.8)',
             borderRadius: 4,

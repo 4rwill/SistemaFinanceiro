@@ -125,7 +125,7 @@
             <div class="header-title-group">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <h2 id="page-title">VISÃO GERAL</h2>
-                    <button id="btn-privacy-toggle" onclick="togglePrivacyMode()"
+                    <button aria-label="Mostrar ou ocultar valores" id="btn-privacy-toggle" onclick="togglePrivacyMode()"
                         style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: color 0.2s;">
                         <i class="fas fa-eye-slash" id="privacy-icon"></i>
                     </button>
@@ -137,18 +137,18 @@
             </div>
 
 
-            <div id="month-control" style="display: none;">
+            <div id="month-control" style="display: block;">
                 <div class="header-actions-container">
 
 
                     <div class="select-wrapper">
-                        <select id="year-select" onchange="handleYearChange()">
+                        <select aria-label="Ano" id="year-select" onchange="handleYearChange()">
                             <!-- Preenchido dinamicamente por populateYearSelector() -->
                         </select>
                     </div>
 
                     <div class="select-wrapper">
-                        <select id="month-select" onchange="handleMonthChange()">
+                        <select aria-label="Mês" id="month-select" onchange="handleMonthChange()">
                             <option value="janeiro">JANEIRO</option>
                             <option value="fevereiro">FEVEREIRO</option>
                             <option value="marco">MARÇO</option>
