@@ -703,6 +703,21 @@ select option {
     font-size: .85rem;
 }
 #trans-recurrence-summary { color: var(--text-muted); margin-inline-start: 6px; }
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    @media (prefers-reduced-motion: no-preference) {
+        #field-months::details-content {
+            interpolate-size: allow-keywords;
+            block-size: 0;
+            overflow: clip;
+            opacity: 0;
+            transition: block-size 200ms ease, opacity 160ms ease, content-visibility 200ms allow-discrete;
+        }
+        #field-months[open]::details-content {
+            block-size: auto;
+            opacity: 1;
+        }
+    }
+}
 #field-months .month-check { position: relative; }
 #field-months .month-check input { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
 #field-months .month-check:focus-within, #field-months summary:focus-visible {
