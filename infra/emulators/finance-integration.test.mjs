@@ -6,6 +6,7 @@ const el = id => {
   return elements.get(id);
 };
 globalThis.document = {
+  querySelectorAll: () => [],
   getElementById: id => ['mainChart', 'catChart'].includes(id) ? null : el(id),
 };
 globalThis.localStorage = { getItem: () => 'false' };

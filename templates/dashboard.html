@@ -1,46 +1,47 @@
-<div class="kpi-grid">
+<section class="dashboard-intro">
+  <div><p class="dashboard-eyebrow">SEU MÊS EM FOCO</p><h3 id="dashboard-period" aria-live="polite">Resumo mensal</h3><p>Acompanhe o caixa e o que já está comprometido neste período.</p></div>
+  <button type="button" class="btn-cancel" onclick="switchView('monthly')">Ver lançamentos <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+</section>
+<div class="kpi-grid dashboard-kpis">
   <div class="card accent">
-    <div class="kpi-label">Saldo em Caixa</div>
-    <div class="kpi-val" id="kpi-total-balance" style="color: var(--primary);">R$ 0,00</div>
-
-    <div style="font-size: 0.8rem; opacity: 0.9; margin-top: 5px;">
-      Comprometido: <span id="kpi-committed-balance" style="font-weight: bold;">R$ 0,00</span>
-    </div>
+    <div class="kpi-label">Saldo em caixa</div><div class="kpi-val" id="kpi-total-balance">R$ 0,00</div>
+    <p class="kpi-help">Saldo anterior + entradas − saídas pagas.</p>
+    <div class="kpi-detail">Vindo de antes <strong id="kpi-previous-balance">R$ 0,00</strong></div>
   </div>
   <div class="card green">
-    <div class="kpi-label">Receita (Acumulada)</div>
-    <div class="kpi-val" id="kpi-total-inc">R$ 0,00</div>
+    <div class="kpi-label">Entradas do mês</div><div class="kpi-val" id="kpi-total-inc">R$ 0,00</div>
+    <p class="kpi-help">Receitas registradas no mês selecionado.</p>
   </div>
   <div class="card red">
-    <div class="kpi-label">Despesa Anual</div>
-    <div class="kpi-val" id="kpi-total-exp">R$ 0,00</div>
+    <div class="kpi-label">Saídas pagas do mês</div><div class="kpi-val" id="kpi-total-exp">R$ 0,00</div>
+    <p class="kpi-help">Fixas pagas, débito e pagamentos de faturas. Compras no crédito entram quando a fatura é paga.</p>
   </div>
-  <div class="card">
-    <div class="kpi-label">Taxa de Economia</div>
-    <div class="kpi-val" id="kpi-rate">0%</div>
-  </div>
-</div>
-
-<div class="panel" style="padding: 24px; position: relative;">
-  <div
-    id="custom-legend"
-    style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center;"
-  >
-    <div class="custom-legend-item" onclick="toggleDataset(0)">
-      <span style="background: #fbbf24; border-radius: 50%;"></span> Saldo
-    </div>
-    <div class="custom-legend-item" onclick="toggleDataset(1)">
-      <span style="background: rgba(52, 211, 153, 0.8);"></span> Receitas
-    </div>
-    <div class="custom-legend-item" onclick="toggleDataset(2)">
-      <span style="background: rgba(248, 113, 113, 0.8);"></span> Despesas
-    </div>
-  </div>
-
-  <div style="overflow-x: auto; overflow-y: hidden; width: 100%;">
-    <div class="dashboard-chart" style="height: 320px;">
-      <canvas id="mainChart"></canvas>
-    </div>
+  <div class="card accent">
+    <div class="kpi-label">Previsão após compromissos</div><div class="kpi-val" id="kpi-committed-balance">R$ 0,00</div>
+    <p class="kpi-help">Saldo em caixa menos fixas pendentes do mês e dívida dos cartões acumulada até este período, incluindo a próxima fatura.</p>
+    <div class="kpi-detail">Fixas pendentes <strong id="kpi-fixed-pending">R$ 0,00</strong></div>
+    <div class="kpi-detail">Dívida dos cartões <strong id="kpi-credit-outstanding">R$ 0,00</strong></div>
   </div>
 </div>
-
+<section class="panel dashboard-annual" aria-labelledby="annual-chart-title">
+  <div class="dashboard-chart-heading">
+    <h3 id="annual-chart-title">Resumo do ano</h3>
+    <p>Totais de janeiro a dezembro com os lançamentos já registrados para o ano.</p>
+  </div>
+  <dl class="annual-totals">
+    <div><dt>Entradas do ano</dt><dd class="kpi-val" id="annual-income">R$ 0,00</dd></div>
+    <div><dt>Saídas pagas do ano</dt><dd class="kpi-val" id="annual-expenses">R$ 0,00</dd></div>
+    <div><dt>Resultado do ano</dt><dd class="kpi-val" id="annual-result">R$ 0,00</dd></div>
+    <div><dt>Taxa de economia</dt><dd class="kpi-val" id="annual-savings-rate">—</dd></div>
+  </dl>
+  <p class="kpi-help">O resultado é a diferença entre entradas e saídas pagas do ano. A taxa mostra quanto esse resultado representa das entradas.</p>
+  <p id="dashboard-chart-privacy" class="kpi-help" hidden>Gráfico oculto no modo privacidade. Ative a exibição de valores para visualizar.</p>
+  <div id="dashboard-chart-content">
+    <div id="custom-legend">
+      <button type="button" class="custom-legend-item" onclick="toggleDataset(0)" aria-pressed="true"><span style="background: #fbbf24;"></span> Resultado do mês</button>
+      <button type="button" class="custom-legend-item" onclick="toggleDataset(1)" aria-pressed="true"><span style="background: rgba(52, 211, 153, 0.8);"></span> Entradas</button>
+      <button type="button" class="custom-legend-item" onclick="toggleDataset(2)" aria-pressed="true"><span style="background: rgba(248, 113, 113, 0.8);"></span> Saídas pagas</button>
+    </div>
+    <div class="dashboard-chart"><canvas id="mainChart" role="img" aria-label="Comparação mensal de entradas, saídas pagas e resultado do ano selecionado"></canvas></div>
+  </div>
+</section>

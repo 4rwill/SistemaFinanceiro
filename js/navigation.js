@@ -8,16 +8,13 @@ import { ensureViewTemplateLoaded, renderDashboard, renderMonthly, renderCards, 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
 // --- NAVEGAÇÃO ---
-export function switchView(viewId, btn) {
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.mobile-item').forEach(el => el.classList.remove('active'));
-
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const sideBtn = document.querySelector(`.nav-item[onclick*="'${viewId}'"]`);
-        if (sideBtn) sideBtn.classList.add('active');
-    }
+export function switchView(viewId) {
+    document.querySelectorAll('.nav-item[data-view], .mobile-item[data-view]').forEach(item => {
+        const active = item.dataset.view === viewId;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
 
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewId}`).classList.add('active');
@@ -46,7 +43,8 @@ export function switchView(viewId, btn) {
     }
     else if (viewId === 'dashboard') {
         title.innerText = "VISÃO GERAL";
-        selector.style.display = 'none';
+        selector.style.display = 'block';
+        populateYearSelector();
         ensureViewTemplateLoaded('dashboard').then(() => {
             renderDashboard();
         });
@@ -69,6 +67,10 @@ export function switchView(viewId, btn) {
 }
 
 export function handleMonthChange() {
+    if (document.getElementById('view-dashboard').classList.contains('active')) {
+        ensureViewTemplateLoaded('dashboard').then(() => renderDashboard());
+        return;
+    }
     if (document.getElementById('view-cards').classList.contains('active')) {
         ensureViewTemplateLoaded('cards').then(() => renderCards());
         return;
@@ -106,12 +108,6 @@ export function handleYearChange() {
 
     const yearBadgeLabel = document.getElementById('year-badge-label');
     if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
-
-    const monthSelect = document.getElementById('month-select');
-    if (monthSelect) {
-        const isCurrentYear = newYear === new Date().getFullYear();
-        monthSelect.value = isCurrentYear ? MONTHS[new Date().getMonth()] : 'janeiro';
-    }
 
     if (document.getElementById('view-dashboard').classList.contains('active')) {
         ensureViewTemplateLoaded('dashboard').then(() => renderDashboard());
@@ -309,5 +305,6 @@ export function toggleDataset(index) {
     const items = document.querySelectorAll('.custom-legend-item');
     if (items[index]) {
         items[index].classList.toggle('hidden');
+        items[index].setAttribute('aria-pressed', String(!items[index].classList.contains('hidden')));
     }
 }
