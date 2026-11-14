@@ -17,8 +17,10 @@ import {
     logoutGoogle,
     loadDataCloud,
     setModelHooks,
+    getSessionRevision,
 } from './js/model.js';
 import { resetSystem } from './js/save-controller.js';
+import { startOnboarding, setOnboardingVisible } from './js/onboarding.js';
 import { changeTransactionType } from './js/transactions.js';
 window.changeTransactionType = changeTransactionType;
 
@@ -76,7 +78,10 @@ async function startApplication() {
                     if (name) name.textContent = user.displayName || 'Usuário';
                     if (email) email.textContent = user.email || '';
                 }
+                const revision = getSessionRevision();
                 await loadDataCloud();
+                if (revision !== getSessionRevision()) return;
+                startOnboarding(user.uid);
                 await setupUI({ viewState, updateCalculations });
                 populateYearSelector();
             },
@@ -103,6 +108,11 @@ window.logoutGoogle = logoutGoogle;
 window.resetSystem = resetSystem;
 
 window.switchView = switchView;
+window.toggleFirstSteps = visible => {
+    setOnboardingVisible(visible);
+    renderDashboard();
+    document.getElementById(visible ? 'first-steps-title' : 'first-steps-reopen')?.focus();
+};
 window.handleMonthChange = handleMonthChange;
 window.handleYearChange = handleYearChange;
 window.populateYearSelector = populateYearSelector;

@@ -5,6 +5,29 @@
     <button type="button" class="btn-cancel" onclick="switchView('monthly')">Ver lançamentos <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
   </div>
 </section>
+<button id="first-steps-reopen" type="button" class="first-steps-link" onclick="toggleFirstSteps(true)" hidden>Ver primeiros passos</button>
+<section id="first-steps" class="view-state" aria-labelledby="first-steps-title" hidden>
+  <div class="first-steps-header">
+    <h3 id="first-steps-title" tabindex="-1">Primeiros passos</h3>
+    <button type="button" class="first-steps-link" onclick="toggleFirstSteps(false)">Dispensar guia</button>
+  </div>
+  <p id="first-steps-progress" role="status"></p>
+  <progress id="first-steps-meter" max="3" value="0" aria-label="Progresso dos primeiros passos"></progress>
+  <ul class="first-steps-list">
+    <li>
+      <button id="first-steps-income" type="button" class="btn-cancel" onclick="openTransactionModal('income')">Registrar uma entrada</button>
+      <span id="first-steps-income-done" hidden>✓ Entrada cadastrada</span>
+    </li>
+    <li>
+      <button id="first-steps-expense" type="button" class="btn-cancel" onclick="openTransactionModal('variable')">Registrar uma despesa</button>
+      <span id="first-steps-expense-done" hidden>✓ Despesa cadastrada</span>
+    </li>
+    <li>
+      <button id="first-steps-card" type="button" class="btn-cancel" onclick="openCardModal()">Adicionar um cartão</button>
+      <span id="first-steps-card-done" hidden>✓ Cartão cadastrado</span>
+    </li>
+  </ul>
+</section>
 <section id="dashboard-empty" class="view-state" hidden>
   <h3 id="dashboard-empty-title">Cadastre seu primeiro lançamento</h3>
   <p>Adicione uma entrada ou despesa para acompanhar o período no panorama.</p>
