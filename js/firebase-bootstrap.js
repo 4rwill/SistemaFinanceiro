@@ -34,5 +34,9 @@ window.SIP_FIREBASE = { ...store, ...identity, db, auth, provider: new identity.
 try { await import('../script.js'); }
 catch (error) {
   console.error(error);
-  document.getElementById('startup-message').textContent = 'Não foi possível iniciar. Confira a conexão e o servidor local e recarregue a página.';
+  document.getElementById('startup-message').textContent = 'Não foi possível iniciar. Confira a conexão e tente novamente.';
+  const retry = document.getElementById('startup-retry');
+  retry.hidden = false;
+  retry.onclick = () => location.reload();
+  retry.focus();
 }

@@ -11,6 +11,8 @@ body:not([data-access="app"]) > .bottom-nav { display:none !important; }
 .splash-spinner { width:26px; height:26px; margin-top:10px; border:2px solid #334155; border-top-color:#fbbf24; border-radius:50%; animation:splash-spin .9s linear infinite; }
 .access-splash #startup-message { max-width:380px; color:#b8c5d6; line-height:1.5; }
 .access-splash #startup-message:empty { display:none; }
+.access-splash:has(#startup-retry:not([hidden])) .splash-spinner { display:none; }
+.access-splash #startup-retry { flex: 0 0 auto; }
 @keyframes splash-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .splash-spinner { animation:none; } }
 .account-profile { cursor:pointer; transition:background .15s, border-color .15s; }

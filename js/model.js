@@ -195,6 +195,9 @@ export async function loadDataCloud() {
     throw saveError('app/session-changed', 'Sessão alterada durante carregamento.');
   }
 
+  if (!docSnap.exists() && docSnap.metadata?.fromCache) {
+    throw new Error('Não foi possível confirmar os dados da conta no servidor.');
+  }
   if (docSnap.exists()) {
     // CENÁRIO 1: Já tem dados na nuvem -> Baixa e usa
     console.log('Dados encontrados na nuvem!');

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-let observer,listeners=new Map(),opened=0;
+let observer,listeners=new Map(),opened=0,failOpen=false,reloads=0;
 const root={innerHTML:'<div class="access-splash">Marca e carregamento</div>',hidden:false,querySelectorAll:()=>[]};
-globalThis.document={getElementById:id=>id==='access-root'?root:null,querySelectorAll:()=>[],body:{dataset:{}}};
-globalThis.location={hash:''};
+const retry = { addEventListener(_event, handler) { this.click = handler; }, focus() {} };
+globalThis.document={getElementById:id=>id==='access-root'?root:id==='retry-data'?retry:null,querySelectorAll:()=>[],body:{dataset:{}}};
+globalThis.location={hash:'',reload(){reloads++;}};
 globalThis.window={addEventListener(){},SIP_FIREBASE:{
   settings:{salesWhatsApp:''},auth:{},provider:{},
   onAuthStateChanged:(_auth,callback)=>{observer=callback;return ()=>{};},
@@ -11,7 +12,7 @@ globalThis.window={addEventListener(){},SIP_FIREBASE:{
   onSnapshot:(ref,_options,callback)=>{listeners.set(ref.collection,callback);return ()=>{};}
 }};
 const {initializeAccess}=await import('../../js/access.js');
-initializeAccess({openApp:async()=>{opened++;}});
+initializeAccess({openApp:async()=>{opened++;if(failOpen)throw Error('Falha simulada');}});
 const user={uid:'client',email:'client@example.test',getIdToken:async()=>''};
 const snapshot=(data,cache=false)=>({exists:()=>data!==null,data:()=>data,metadata:{fromCache:cache}});
 await observer(user);
@@ -33,4 +34,18 @@ listeners.get('admins')(snapshot({role:'seller'}));
 assert(root.innerHTML.includes('access-splash'));
 await listeners.get('licenses')(snapshot(null));
 assert(root.innerHTML.includes('Administrar acessos'));
+await observer(user);
+failOpen = true;
+const logError = console.error;
+try {
+  console.error = () => {};
+  await listeners.get('licenses')(snapshot({status:'active'}));
+} finally {
+  console.error = logError;
+}
+assert(root.innerHTML.includes('Não foi possível carregar seus dados'));
+assert.equal(document.body.dataset.access, 'gate');
+assert.equal(root.hidden, false);
+await retry.click();
+assert.equal(reloads, 1);
 console.log('PASS: abertura sem flash de ativação, cache vazio ignorado, ordem invertida e acesso administrativo sem licença.');
