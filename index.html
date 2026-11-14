@@ -32,19 +32,19 @@
         </div>
 
         <nav>
-            <div class="nav-item active" onclick="switchView('dashboard', this)">
+            <div class="nav-item active" data-view="dashboard" aria-current="page" onclick="switchView('dashboard')">
                 <i class="fas fa-chart-pie"></i> Panorama
             </div>
 
-            <div class="nav-item" onclick="switchView('monthly', this)">
+            <div class="nav-item" data-view="monthly" onclick="switchView('monthly')">
                 <i class="fas fa-calendar-check"></i> Gestão Mensal
             </div>
 
-            <div class="nav-item" onclick="switchView('cards', this)">
+            <div class="nav-item" data-view="cards" onclick="switchView('cards')">
                 <i class="fas fa-credit-card"></i> Cartões
             </div>
 
-            <div class="nav-item" onclick="switchView('goals', this)">
+            <div class="nav-item" data-view="goals" onclick="switchView('goals')">
                 <i class="fas fa-bullseye"></i> Metas & Sonhos
             </div>
 
@@ -96,12 +96,12 @@
 
     <!-- Mobile -->
     <nav class="mobile-nav">
-        <div class="mobile-item active" onclick="switchView('dashboard', this)">
+        <div class="mobile-item active" data-view="dashboard" aria-current="page" onclick="switchView('dashboard')">
             <i class="fas fa-chart-pie"></i>
             <span>Geral</span>
         </div>
 
-        <div class="mobile-item" onclick="switchView('monthly', this)">
+        <div class="mobile-item" data-view="monthly" onclick="switchView('monthly')">
             <i class="fas fa-calendar-check"></i>
             <span>Mensal</span>
         </div>
@@ -110,7 +110,7 @@
             <i class="fas fa-plus"></i>
         </div>
 
-        <div class="mobile-item" onclick="switchView('cards', this)">
+        <div class="mobile-item" data-view="cards" onclick="switchView('cards')">
             <i class="fas fa-credit-card"></i> Cartões
         </div>
 

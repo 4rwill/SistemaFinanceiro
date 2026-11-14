@@ -231,6 +231,16 @@ select {
 #view-dashboard .kpi-label { white-space:normal; line-height:1.5; }
 #view-dashboard .dashboard-annual { padding:24px; max-height:none; overflow:visible; }
 .dashboard-chart-heading > p { max-width:360px; font-size:.8rem; }
+.annual-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 12px;
+    margin: 0;
+}
+.annual-totals > div { min-width: 0; border: var(--border); border-radius: var(--radius); padding: 14px; }
+.annual-totals dt { color: var(--text-muted); font-size: .8rem; }
+.annual-totals dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+#view-dashboard .annual-totals .kpi-val { white-space: normal; font-size: 1.1rem; }
 #custom-legend { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; margin-bottom:20px; }
 #custom-legend button { background:transparent; border:0; color:var(--text-muted); font:inherit; font-size:.8rem; min-height:44px; }
 #view-dashboard .dashboard-chart { height:320px; min-width:0; }

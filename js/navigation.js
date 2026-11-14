@@ -8,16 +8,13 @@ import { ensureViewTemplateLoaded, renderDashboard, renderMonthly, renderCards, 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
 // --- NAVEGAÇÃO ---
-export function switchView(viewId, btn) {
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.mobile-item').forEach(el => el.classList.remove('active'));
-
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const sideBtn = document.querySelector(`.nav-item[onclick*="'${viewId}'"]`);
-        if (sideBtn) sideBtn.classList.add('active');
-    }
+export function switchView(viewId) {
+    document.querySelectorAll('.nav-item[data-view], .mobile-item[data-view]').forEach(item => {
+        const active = item.dataset.view === viewId;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
 
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewId}`).classList.add('active');

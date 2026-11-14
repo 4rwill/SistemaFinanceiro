@@ -11,16 +11,16 @@ O panorama usa o mesmo mês e ano da Gestão Mensal e dos Cartões. No primeiro 
 
 O saldo anterior, as fixas pendentes e a dívida dos cartões aparecem separados para explicar a composição. A previsão corresponde ao valor chamado “Comprometido” na Gestão Mensal. As regras são as de [calculos-financeiros.md](calculos-financeiros.md), sem alteração de dados ou migração.
 
-## Gráfico e privacidade
+## Resumo do ano e privacidade
 
-O gráfico anual é complementar: mostra entradas, saídas pagas e resultado de cada mês do ano selecionado, incluindo lançamentos registrados em meses futuros. A linha de resultado não inclui saldo anterior. Substitui-se o antigo indicador de economia anual para priorizar os quatro indicadores mensais.
+O resumo anual mostra entradas, saídas pagas, resultado e taxa de economia. Os totais usam os lançamentos de janeiro a dezembro do ano selecionado, inclusive os já registrados em meses futuros. Mudar só o mês mantém esses totais. O resultado desconta as saídas das entradas, sem contar o saldo anterior. A taxa divide esse resultado pelas entradas e aparece como um traço se não houver entradas. O gráfico mostra os mesmos valores por mês.
 
 No modo privacidade, todos os valores do resumo são mascarados e o gráfico é destruído e ocultado, evitando revelar valores por eixos, proporções ou tooltips. As cores da previsão também não revelam resultado negativo nesse modo. Desativar a privacidade recria o gráfico. A legenda funciona por teclado e expõe seu estado pressionado.
 
 ## Roteiro de teste
 
 1. Entrar na demonstração: conferir mês atual e valores iguais na Gestão Mensal.
-2. Trocar para dezembro, abrir “Ver lançamentos” e voltar ao Panorama: mês e ano devem permanecer.
+2. Trocar para dezembro e abrir “Ver lançamentos”. Conferir o destaque de Mensal no rodapé e voltar ao Panorama para verificar que o período foi mantido.
 3. Usar uma conta de teste com vários anos e trocar o ano: manter o mês; janeiro deve considerar o saldo de dezembro anterior.
 4. Conferir mês vazio: entradas e saídas zeradas, mantendo saldo anterior quando existir.
 5. Alternar privacidade: indicadores mascarados e gráfico oculto; reabrir valores restaura o gráfico.

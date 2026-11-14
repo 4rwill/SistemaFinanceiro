@@ -24,7 +24,17 @@
   </div>
 </div>
 <section class="panel dashboard-annual" aria-labelledby="annual-chart-title">
-  <div class="dashboard-chart-heading"><div><p class="dashboard-eyebrow">CONTEXTO DO ANO</p><h3 id="annual-chart-title">Movimentação anual</h3></div><p>Resultado de cada mês = entradas − saídas pagas, sem saldo anterior.</p></div>
+  <div class="dashboard-chart-heading">
+    <h3 id="annual-chart-title">Resumo do ano</h3>
+    <p>Totais de janeiro a dezembro com os lançamentos já registrados para o ano.</p>
+  </div>
+  <dl class="annual-totals">
+    <div><dt>Entradas do ano</dt><dd class="kpi-val" id="annual-income">R$ 0,00</dd></div>
+    <div><dt>Saídas pagas do ano</dt><dd class="kpi-val" id="annual-expenses">R$ 0,00</dd></div>
+    <div><dt>Resultado do ano</dt><dd class="kpi-val" id="annual-result">R$ 0,00</dd></div>
+    <div><dt>Taxa de economia</dt><dd class="kpi-val" id="annual-savings-rate">—</dd></div>
+  </dl>
+  <p class="kpi-help">O resultado é a diferença entre entradas e saídas pagas do ano. A taxa mostra quanto esse resultado representa das entradas.</p>
   <p id="dashboard-chart-privacy" class="kpi-help" hidden>Gráfico oculto no modo privacidade. Ative a exibição de valores para visualizar.</p>
   <div id="dashboard-chart-content">
     <div id="custom-legend">

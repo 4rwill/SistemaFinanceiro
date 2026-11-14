@@ -257,7 +257,13 @@ export function renderDashboard() {
   const annual = annualSummary(db, selectedYear);
   const monthLabel = monthIndex === 2 ? 'Março' : MONTHS[monthIndex].replace(/^./, c => c.toUpperCase());
   document.getElementById('dashboard-period').innerText = monthLabel + ' de ' + selectedYear;
-  document.getElementById('annual-chart-title').innerText = 'Movimentação de ' + selectedYear;
+  document.getElementById('annual-chart-title').innerText = 'Resumo de ' + selectedYear;
+  const { income, cashExpenses, result } = annual.recorded;
+  const rate = income > 0 ? ((result / income) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : null;
+  document.getElementById('annual-income').innerText = formatBRL(income);
+  document.getElementById('annual-expenses').innerText = formatBRL(cashExpenses);
+  document.getElementById('annual-result').innerText = formatBRL(result);
+  document.getElementById('annual-savings-rate').innerText = isPrivacyMode || rate !== null ? formatPercent(rate) : '—';
   document.getElementById('kpi-previous-balance').innerText = formatBRL(summary.previousBalance);
   document.getElementById('kpi-fixed-pending').innerText = formatBRL(summary.fixedPending);
   document.getElementById('kpi-credit-outstanding').innerText = formatBRL(summary.creditOutstanding);

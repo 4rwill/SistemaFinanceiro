@@ -57,8 +57,15 @@ export function annualSummary(data, year, now = new Date()) {
   const months = MONTHS.map((_, index) => monthlyTotals(monthData(data, year, index)));
   const included = months.slice(0, cutoff + 1);
   const summary = monthlySummary(data, year, cutoff);
+  const recordedIncome = months.reduce((total, month) => total + cents(month.income), 0);
+  const recordedExpenses = months.reduce((total, month) => total + cents(month.cashExpenses), 0);
+  const recorded = {
+    income: recordedIncome / 100,
+    cashExpenses: recordedExpenses / 100,
+    result: (recordedIncome - recordedExpenses) / 100,
+  };
   return { ...summary, income: included.reduce((n, m) => n + cents(m.income), 0) / 100,
-    cashExpenses: included.reduce((n, m) => n + cents(m.cashExpenses), 0) / 100, months };
+    cashExpenses: included.reduce((n, m) => n + cents(m.cashExpenses), 0) / 100, months, recorded };
 }
 
 export function cardInvoice(data, card, year, index) {
