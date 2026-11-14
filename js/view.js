@@ -1,6 +1,7 @@
 import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
+import { renderOnboarding } from './onboarding.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
@@ -272,12 +273,13 @@ export async function ensureInitialTemplatesLoaded() {
 }
 
 export function renderDashboard() {
+  const guideVisible = renderOnboarding();
   const month = document.getElementById('month-select').value;
   const monthIndex = MONTHS.indexOf(month);
   const empty = document.getElementById('dashboard-empty');
   if (empty) {
     const entries = db.years?.[selectedYear]?.months?.[month];
-    empty.hidden = hasTransactions(entries);
+    empty.hidden = guideVisible || hasTransactions(entries);
     if (!empty.hidden) {
       const hasHistory = Object.values(db.years || {}).some(year =>
         Object.values(year.months || {}).some(hasTransactions)

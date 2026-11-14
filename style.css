@@ -762,6 +762,30 @@ select option {
 .view-state p { margin: 0 0 12px; color: var(--text-muted); line-height: 1.5; }
 .view-state .btn-cancel { min-height: 44px; }
 .view-state-inline { margin: 12px 0; padding: 14px; }
+.first-steps-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.first-steps-link {
+    min-height: 44px;
+    padding: 6px 4px;
+    background: transparent;
+    border: 0;
+    color: var(--primary);
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+}
+.first-steps-link:hover { text-decoration: underline; }
+.first-steps-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+#first-steps-meter { width: 100%; height: 8px; accent-color: var(--primary); }
+.first-steps-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 177px), 1fr));
+    gap: 8px;
+    padding: 0;
+    margin: 12px 0 0;
+    list-style: none;
+}
+.first-steps-list button { width: 100%; }
+.first-steps-list span { display: block; padding: 12px; color: var(--success); font-size: .85rem; }
 
 .delete-description { font-weight: 600; margin: 20px 0 10px; overflow-wrap: anywhere; }
 #delete-period, #delete-warning { color: var(--text-muted); line-height: 1.5; margin: 10px 0; }
