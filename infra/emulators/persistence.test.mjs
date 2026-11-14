@@ -33,11 +33,18 @@ const element = id => {
   return elements.get(id);
 };
 const checks = new Map();
+let paymentOptions = [];
 globalThis.document = {
   getElementById: element,
   createElement: () => new Element(),
-  querySelectorAll: selector => selector === '.month-check input' ? [...checks.values()] : [],
+  querySelectorAll: selector => {
+    if (selector === '.month-check input') return [...checks.values()];
+    if (selector === 'input[name="trans-method"]') return paymentOptions;
+    return [];
+  },
   querySelector: selector => {
+    if (selector === 'input[name="trans-method"]:checked') return paymentOptions.find(input => input.checked);
+    if (selector === 'input[value="debit"]') return paymentOptions.find(input => input.value === 'debit');
     const month = selector.match(/value="([a-z]+)"/);
     return selector.startsWith('.month-check') ? checks.get(month?.[1]) : null;
   },
@@ -62,7 +69,7 @@ const transactions = await import('../../js/transactions.js');
 const cards = await import('../../js/cards-controller.js');
 const goals = await import('../../js/goals-controller.js');
 const navigation = await import('../../js/navigation.js');
-model.MONTHS.forEach(month => checks.set(month, new Element()));
+model.MONTHS.forEach(month => checks.set(month, Object.assign(new Element(), { value: month })));
 const month = model.MONTHS[0];
 element('month-select').value = month;
 model.setModelHooks({ showToast: result => notifications.push(result), updateCalculations() {} });
@@ -144,7 +151,36 @@ await transactions.saveTransactionForm();
 assert.equal(model.getMonths()[month].income.length, 1);
 assert(!element('trans-modal-overlay').classList.contains('open'));
 
+// A sequência mantém data e cartão só após confirmação e limpa o restante.
+const debit = Object.assign(new Element(), { value: 'debit', parentElement: new Element() });
+const credit = Object.assign(new Element(), { value: 'test-card', parentElement: new Element() });
+paymentOptions = [debit, credit];
+transactions.openTransactionModal('variable');
+debit.checked = false; credit.checked = true;
+const customDate = element('trans-date').min.replace(/01$/, '12');
+element('trans-date').value = customDate;
+element('trans-desc').value = 'Compra de teste';
+element('trans-val').value = '50,00';
+element('trans-cat').value = 'TESTE';
+writeError = Error('Falha simulada');
+await transactions.saveTransactionForm(true);
+assert.equal(element('trans-desc').value, 'Compra de teste');
+assert.equal(element('trans-cat').value, 'TESTE');
+writeError = null;
+await transactions.saveTransactionForm(true);
+assert(element('trans-modal-overlay').classList.contains('open'));
+assert.equal(element('trans-date').value, customDate);
+assert(credit.checked);
+for (const id of ['trans-desc', 'trans-val', 'trans-cat']) assert.equal(element(id).value, '');
+const savedPurchase = model.getMonths()[month].variable.pop();
+assert.equal(savedPurchase.method, credit.value);
+assert.equal(savedPurchase.date, customDate);
+paymentOptions = [];
+
 // Edição e replicação de fixas: rollback abrange todos os meses.
+transactions.openTransactionModal('fixed');
+assert.equal(element('field-months').open, false);
+assert.equal(element('trans-recurrence-summary').textContent, 'Somente neste mês');
 model.getMonths()[month].fixed = [{ id: 10, desc: 'Aluguel', val: 100, cat: 'CONTAS', paid: false }];
 transactions.openTransactionModal('fixed', 10);
 element('trans-desc').value = 'Aluguel editado'; element('trans-val').value = '200,00';
@@ -163,6 +199,10 @@ writeError = null;
 await transactions.saveTransactionForm();
 assert.equal(model.getMonths()[month].fixed[0].val, 200);
 assert.equal(model.getMonths()[model.MONTHS[1]].fixed.length, 1);
+transactions.openTransactionModal('fixed', 10);
+assert.equal(element('field-months').open, true);
+assert.equal(element('trans-recurrence-summary').textContent, '2 meses selecionados');
+transactions.closeTransactionModal();
 
 cards.openCardModal();
 element('card-name').value = 'Cartão de teste'; element('card-limit').value = '500,00';

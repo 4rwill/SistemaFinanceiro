@@ -108,8 +108,10 @@ function configureTransactionForm(type, id, preserveText = false) {
     const another = document.getElementById('trans-save-another');
     if (another) another.hidden = id !== null;
 
+    const recurrence = document.getElementById('field-months');
+    recurrence.style.display = type === 'fixed' ? 'block' : 'none';
+    recurrence.open = false;
     if (type === 'fixed') {
-        document.getElementById('field-months').style.display = 'block';
         if (id) {
             const currentItem = getMonths()[m][type].find(x => x.id === id);
             if (currentItem) {
@@ -126,8 +128,9 @@ function configureTransactionForm(type, id, preserveText = false) {
             const checkbox = document.querySelector(`.month-check input[value="${m}"]`);
             if (checkbox) checkbox.checked = true;
         }
-    } else {
-        document.getElementById('field-months').style.display = 'none';
+        updateTransactionRecurrenceSummary();
+        const checkedMonths = [...document.querySelectorAll('.month-check input')].filter(input => input.checked);
+        recurrence.open = id !== null && (checkedMonths.length !== 1 || checkedMonths[0].value !== m);
     }
 
     if (type === 'variable' || type === 'fixed') {
@@ -185,6 +188,20 @@ export function toggleAllMonths() {
     const checkboxes = document.querySelectorAll('.month-check input');
     const allChecked = Array.from(checkboxes).every(c => c.checked);
     checkboxes.forEach(c => c.checked = !allChecked);
+    updateTransactionRecurrenceSummary();
+}
+
+export function updateTransactionRecurrenceSummary() {
+    const month = document.getElementById('month-select').value;
+    const selected = [...document.querySelectorAll('.month-check input')].filter(input => input.checked);
+    const summary = document.getElementById('trans-recurrence-summary');
+    if (selected.length === 1 && selected[0].value === month) {
+        summary.textContent = 'Somente neste mês';
+    } else if (!selected.length) {
+        summary.textContent = 'Nenhum mês selecionado';
+    } else {
+        summary.textContent = selected.length === 1 ? '1 mês selecionado' : `${selected.length} meses selecionados`;
+    }
 }
 
 export function changeTransactionType(type) {
@@ -221,8 +238,16 @@ export async function saveTransactionForm(addAnother = false) {
 
     const methodInput = document.querySelector('input[name="trans-method"]:checked');
     const method = methodInput ? methodInput.value : 'debit';
+    const date = document.getElementById('trans-date').value;
 
     if (!validateTransaction({ description: desc, value: val, type })) return;
+    if (type === 'fixed' && currentTransId === null &&
+        ![...document.querySelectorAll('.month-check input')].some(input => input.checked)) {
+        document.getElementById('field-months').open = true;
+        showTransactionFeedback('Selecione ao menos um mês para cadastrar a despesa.', 'error');
+        document.querySelector('#field-months summary')?.focus();
+        return;
+    }
 
     let targetHighlightId = currentTransId;
     const operation = beginTransactionSave();
@@ -273,7 +298,7 @@ export async function saveTransactionForm(addAnother = false) {
                     if (idx > -1) {
                         getMonths()[currentMonth][type][idx].desc = desc;
                         getMonths()[currentMonth][type][idx].val = val;
-                        getMonths()[currentMonth][type][idx].date = document.getElementById('trans-date').value;
+                        getMonths()[currentMonth][type][idx].date = date;
                         getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
                         getMonths()[currentMonth][type][idx].method = method;
                     }
@@ -283,7 +308,7 @@ export async function saveTransactionForm(addAnother = false) {
                         id: targetHighlightId,
                         desc: desc,
                         val: val,
-                        date: document.getElementById('trans-date').value,
+                        date,
                         cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
                         method: method
                     };
@@ -315,7 +340,19 @@ export async function saveTransactionForm(addAnother = false) {
     if (addAnother && currentTransId === null) {
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
         openTransactionModal(type);
-        showTransactionFeedback('Lançamento salvo. Preencha o próximo.', 'success');
+        if (type === 'variable') {
+            const dateInput = document.getElementById('trans-date');
+            if (date >= dateInput.min && date <= dateInput.max) dateInput.value = date;
+            const paymentInput = [...document.querySelectorAll('input[name="trans-method"]')]
+                .find(input => input.value === method);
+            if (paymentInput) {
+                paymentInput.checked = true;
+                toggleMethodStyle(paymentInput);
+            }
+        }
+        showTransactionFeedback(result.storage === 'memory'
+            ? 'Lançamento adicionado à demonstração. Preencha o próximo.'
+            : 'Lançamento salvo. Preencha o próximo.', 'success');
         return;
     }
     showTransactionFeedback(result.storage === 'memory'

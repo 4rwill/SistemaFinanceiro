@@ -695,6 +695,20 @@ select option {
 #trans-modal-overlay #trans-save-another:hover { background: #ffffff0b; }
 #trans-modal-overlay .chip { min-height: 34px; padding: 4px 9px; overflow-wrap: anywhere; text-align: left; }
 #trans-fields .category-chips { gap: 5px; }
+#field-months summary {
+    padding: 10px 12px;
+    border: 1px solid var(--action-border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: .85rem;
+}
+#trans-recurrence-summary { color: var(--text-muted); margin-inline-start: 6px; }
+#field-months .month-check { position: relative; }
+#field-months .month-check input { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
+#field-months .month-check:focus-within, #field-months summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
 @media (max-width: 360px) {
     .transaction-main-fields { grid-template-columns: 1fr; gap: 0; }
     #trans-modal-overlay .transaction-form-actions > button { padding-inline: 7px; }
