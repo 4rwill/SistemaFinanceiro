@@ -230,25 +230,7 @@
     <details class="form-group" id="field-months" style="display: none;">
       <summary>Repetição <span id="trans-recurrence-summary">Somente neste mês</span></summary>
 
-      <div class="recurrence-box" style="background: transparent; border: none; padding: 0;">
-        <div style="margin-bottom: 10px; text-align: right;">
-          <button
-            type="button"
-            onclick="toggleAllMonths()"
-            style="
-              background: transparent;
-              color: var(--primary);
-              border: 1px solid var(--primary);
-              cursor: pointer;
-              font-size: 0.75rem;
-              padding: 4px 12px;
-              border-radius: 20px;
-            "
-          >
-            Marcar/Desmarcar Todos
-          </button>
-        </div>
-
+      <div class="recurrence-box">
         <div class="month-grid" onchange="updateTransactionRecurrenceSummary()">
           <label class="month-check"><input type="checkbox" value="janeiro" />JAN</label>
           <label class="month-check"><input type="checkbox" value="fevereiro" />FEV</label>
@@ -263,6 +245,7 @@
           <label class="month-check"><input type="checkbox" value="novembro" />NOV</label>
           <label class="month-check"><input type="checkbox" value="dezembro" />DEZ</label>
         </div>
+        <button type="button" class="recurrence-toggle-all" onclick="toggleAllMonths()">Marcar ou desmarcar todos</button>
       </div>
     </details>
 
