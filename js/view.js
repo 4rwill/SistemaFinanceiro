@@ -1,8 +1,19 @@
-import { db, MONTHS, getMonths, selectedYear, getAccumulatedBalanceUpToYear } from './model.js';
+import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
+import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
+import { renderOnboarding } from './onboarding.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
+  const empty = document.getElementById(`empty-${type}`);
+  if (empty) {
+    const filter = type === 'fixed' ? viewState.filterFixed : type === 'variable' ? viewState.filter : 'all';
+    const filtered = getMonths()[month][type].length > 0 && Boolean(filter && filter !== 'all');
+    empty.hidden = items.length > 0;
+    empty.querySelector('[data-empty]').hidden = filtered;
+    empty.querySelector('[data-filtered]').hidden = !filtered;
+    tbody.closest('.table-container').hidden = !items.length;
+  }
   const key=JSON.stringify([selectedYear,month,type,viewState.filter||'all',viewState.filterFixed||'all',viewState.sortCol,viewState.sortAsc]);
   let state=transactionPages.get(type);
   if(!state||state.key!==key)state={key,page:1};
@@ -40,15 +51,26 @@ const sectionCharts = { fixed: null, variable: null };
 
 // Cache simples de templates já carregados
 const loadedTemplates = new Set();
+const pendingTemplates = new Map();
 
-export async function loadTemplate(containerId, templatePath) {
+export function loadTemplate(containerId, templatePath) {
+  if (pendingTemplates.has(containerId)) return pendingTemplates.get(containerId);
+  const request = fetchTemplate(containerId, templatePath)
+    .finally(() => pendingTemplates.delete(containerId));
+  pendingTemplates.set(containerId, request);
+  return request;
+}
+
+async function fetchTemplate(containerId, templatePath) {
   const container = document.getElementById(containerId);
   if (!container) throw new Error(`Container não encontrado: ${containerId}`);
 
   const res = await fetch(templatePath, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Falha ao carregar template: ${templatePath}`);
 
-  container.innerHTML = await res.text();
+  const html = await res.text();
+  if (!html.trim()) throw new Error(`Template vazio: ${templatePath}`);
+  container.innerHTML = html;
   loadedTemplates.add(containerId);
 }
 
@@ -86,12 +108,19 @@ export function escapeHTML(str) {
     .replace(/'/g, '&#039;');
 }
 
-export function showToast() {
+let toastTimer;
+export function showToast({ storage = 'cloud' } = {}) {
   const t = document.getElementById('toast');
   if (t) {
-    t.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
+    t.innerHTML = storage === 'memory'
+      ? '<i class="fas fa-desktop"></i> Alterado na demonstração; não salvo na nuvem'
+      : '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
     t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 2000);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      t.classList.remove('show');
+      t.textContent = '';
+    }, 5000);
   }
 }
 
@@ -201,9 +230,9 @@ export function scrollToAndHighlight(id, type, opts = {}) {
 
 export async function setupUI({ viewState, updateCalculations } = {}) {
   const hoje = new Date();
-  const isCurrentYear = selectedYear === hoje.getFullYear();
-  // Se for o ano atual seleciona o mês corrente; para outros anos inicia em janeiro
-  const nomeMes = isCurrentYear ? MONTHS[hoje.getMonth()] : 'janeiro';
+  // Cada abertura de conta/demonstração começa no período atual.
+  setSelectedYear(hoje.getFullYear());
+  const nomeMes = MONTHS[hoje.getMonth()];
 
   const select = document.getElementById('month-select');
   if (select) select.value = nomeMes;
@@ -244,79 +273,64 @@ export async function ensureInitialTemplatesLoaded() {
 }
 
 export function renderDashboard() {
-  let totalInc = 0,
-    totalExpPaid = 0,
-    totalExpCommitted = 0;
-  const labels = [];
-  const dInc = [];
-  const dExp = [];
-
-  const thisYear = new Date().getFullYear();
-  const isPastYear = selectedYear < thisYear;
-  const isFutureYear = selectedYear > thisYear;
-  // Para ano passado: contabiliza todos os 12 meses
-  // Para ano atual: contabiliza até o mês corrente
-  // Para ano futuro: não contabiliza nada (todos os dados são projeção)
-  const currentMonthIndex = isPastYear ? 12 : (isFutureYear ? -1 : new Date().getMonth());
-
-  const months = getMonths();
-  MONTHS.forEach((m, index) => {
-    const d = months[m];
-    const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-
-    const varTotal = d.variable.reduce((a, b) => a + Number(b.val), 0);
-
-    const fixedPaid = d.fixed.filter((x) => x.paid).reduce((a, b) => a + Number(b.val), 0);
-    const fixedTotal = d.fixed.reduce((a, b) => a + Number(b.val), 0);
-
-    const expPaid = fixedPaid + varTotal;
-    const expCommitted = fixedTotal + varTotal;
-
-    if (index < currentMonthIndex) {
-      // Meses passados: usa despesa efetivamente paga (realizada)
-      totalInc += inc;
-      totalExpPaid += expPaid;
-      totalExpCommitted += expPaid;
-    } else if (index === currentMonthIndex) {
-      // Mês atual: usa projeção (fixos totais + variáveis) para o comprometido
-      totalInc += inc;
-      totalExpPaid += expPaid;
-      totalExpCommitted += expCommitted;
+  const guideVisible = renderOnboarding();
+  const month = document.getElementById('month-select').value;
+  const monthIndex = MONTHS.indexOf(month);
+  const empty = document.getElementById('dashboard-empty');
+  if (empty) {
+    const entries = db.years?.[selectedYear]?.months?.[month];
+    empty.hidden = guideVisible || hasTransactions(entries);
+    if (!empty.hidden) {
+      const hasHistory = Object.values(db.years || {}).some(year =>
+        Object.values(year.months || {}).some(hasTransactions)
+      );
+      document.getElementById('dashboard-empty-title').textContent = hasHistory
+        ? 'Nenhum lançamento neste mês' : 'Cadastre seu primeiro lançamento';
     }
-
-    labels.push(m.substr(0, 3).toUpperCase());
-    dInc.push(inc);
-    dExp.push(expPaid);
-  });
-
+  }
+  const summary = monthlySummary(db, selectedYear, monthIndex);
+  const annual = annualSummary(db, selectedYear);
+  const monthLabel = monthIndex === 2 ? 'Março' : MONTHS[monthIndex].replace(/^./, c => c.toUpperCase());
+  document.getElementById('dashboard-period').innerText = monthLabel + ' de ' + selectedYear;
+  document.getElementById('annual-chart-title').innerText = 'Resumo de ' + selectedYear;
+  const { income, cashExpenses, result } = annual.recorded;
+  const rate = income > 0 ? ((result / income) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : null;
+  document.getElementById('annual-income').innerText = formatBRL(income);
+  document.getElementById('annual-expenses').innerText = formatBRL(cashExpenses);
+  document.getElementById('annual-result').innerText = formatBRL(result);
+  document.getElementById('annual-savings-rate').innerText = isPrivacyMode || rate !== null ? formatPercent(rate) : '—';
+  document.getElementById('kpi-previous-balance').innerText = formatBRL(summary.previousBalance);
+  document.getElementById('kpi-fixed-pending').innerText = formatBRL(summary.fixedPending);
+  document.getElementById('kpi-credit-outstanding').innerText = formatBRL(summary.creditOutstanding);
+  const totalInc = summary.income, totalExpPaid = summary.cashExpenses;
+  const labels = MONTHS.map(month => month.slice(0, 3).toUpperCase());
+  const dInc = annual.months.map(month => month.income);
+  const dExp = annual.months.map(month => month.cashExpenses);
   document.getElementById('kpi-total-inc').innerText = formatBRL(totalInc);
   document.getElementById('kpi-total-exp').innerText = formatBRL(totalExpPaid);
 
-  const previousYearsBalance = getAccumulatedBalanceUpToYear(selectedYear);
-  const balanceReal = previousYearsBalance + totalInc - totalExpPaid;
-  const balanceCommitted = previousYearsBalance + totalInc - totalExpCommitted;
+  const balanceReal = summary.balance;
+  const balanceCommitted = summary.projectedBalance;
 
   document.getElementById('kpi-total-balance').innerText = formatBRL(balanceReal);
 
   const kpiCommitted = document.getElementById('kpi-committed-balance');
   if (kpiCommitted) {
     kpiCommitted.innerText = formatBRL(balanceCommitted);
-    kpiCommitted.style.color = balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
+    kpiCommitted.style.color = !isPrivacyMode && balanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
   }
 
-  const rate = totalInc > 0 ? ((balanceReal / totalInc) * 100).toFixed(1) : 0;
-  document.getElementById('kpi-rate').innerHTML = `
-        ${formatPercent(rate)}
-        <div style="font-size: 0.8rem; font-weight: 400; color: var(--text-muted); margin-top: 5px;">
-            ${formatBRL(balanceReal)}
-        </div>
-    `;
+  document.getElementById('dashboard-chart-content').hidden = isPrivacyMode;
+  document.getElementById('dashboard-chart-privacy').hidden = !isPrivacyMode;
+  if (window.mainChartInst) { window.mainChartInst.destroy(); window.mainChartInst = null; }
+  document.querySelectorAll('#custom-legend button').forEach(button => {
+    button.classList.remove('hidden'); button.setAttribute('aria-pressed', 'true');
+  });
+  if (isPrivacyMode) return;
 
   const chartCanvas = document.getElementById('mainChart');
   if (chartCanvas) {
     const ctx = chartCanvas.getContext('2d');
-    if (window.mainChartInst) window.mainChartInst.destroy();
-
     window.mainChartInst = new Chart(ctx, {
       type: 'bar',
       data: {
@@ -324,7 +338,7 @@ export function renderDashboard() {
         datasets: [
           {
             type: 'line',
-            label: 'Saldo do Mês',
+            label: 'Resultado do mês',
             data: dInc.map((v, i) => v - dExp[i]),
             borderColor: '#fbbf24',
             backgroundColor: '#fbbf24',
@@ -335,7 +349,7 @@ export function renderDashboard() {
           },
           {
             type: 'bar',
-            label: 'Receitas',
+            label: 'Entradas',
             data: dInc,
             backgroundColor: 'rgba(52, 211, 153, 0.8)',
             borderRadius: 4,
@@ -343,7 +357,7 @@ export function renderDashboard() {
           },
           {
             type: 'bar',
-            label: 'Despesas',
+            label: 'Saídas pagas',
             data: dExp,
             backgroundColor: 'rgba(248, 113, 113, 0.8)',
             borderRadius: 4,
@@ -398,6 +412,10 @@ export function renderMonthly({ viewState, updateCalculations } = {}) {
   renderSectionChart('variable');
 }
 
+function hasTransactions(month) {
+  return Boolean(month?.fixed?.length || month?.variable?.length || month?.income?.length);
+}
+
 function updateCategoryDropdown(month, viewState = {}) {
   const months = getMonths();
   const listVar = months[month].variable;
@@ -412,7 +430,8 @@ function updateCategoryDropdown(month, viewState = {}) {
 
   const selectVar = document.getElementById('filter-category');
   if (selectVar) {
-    const currentSelection = viewState.filter;
+    const currentSelection = viewState.filter || 'all';
+    catsVar.add(currentSelection);
     selectVar.innerHTML = '';
     catsVar.forEach((c) => {
       const opt = document.createElement('option');
@@ -420,7 +439,7 @@ function updateCategoryDropdown(month, viewState = {}) {
       opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
       selectVar.appendChild(opt);
     });
-    selectVar.value = catsVar.has(currentSelection) ? currentSelection : 'all';
+    selectVar.value = currentSelection;
   }
 
   const listFixed = months[month].fixed;
@@ -433,6 +452,7 @@ function updateCategoryDropdown(month, viewState = {}) {
   const selectFixed = document.getElementById('filter-category-fixed');
   if (selectFixed) {
     const currentFixedSelection = viewState.filterFixed || 'all';
+    catsFixed.add(currentFixedSelection);
     selectFixed.innerHTML = '';
     catsFixed.forEach((c) => {
       const opt = document.createElement('option');
@@ -440,7 +460,7 @@ function updateCategoryDropdown(month, viewState = {}) {
       opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
       selectFixed.appendChild(opt);
     });
-    selectFixed.value = catsFixed.has(currentFixedSelection) ? currentFixedSelection : 'all';
+    selectFixed.value = currentFixedSelection;
   }
 }
 
@@ -479,8 +499,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -492,7 +512,7 @@ export function renderTableRows(month, type, viewState = {}) {
 
     let displayList = originalList.map((item, index) => ({ ...item, originalIndex: index }));
 
-    if (viewState.filter !== 'all') {
+    if (viewState.filter && viewState.filter !== 'all') {
       displayList = displayList.filter(
         (item) => (item.cat || '').toUpperCase().trim() === viewState.filter,
       );
@@ -528,8 +548,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -551,8 +571,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td style="color:var(--success)">${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon" style="color:#ef4444" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
+                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -625,7 +645,7 @@ export function renderGoals() {
   const container = document.getElementById('goals-container');
   container.innerHTML = '';
   if (db.goals.length === 0) {
-    container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 40px; opacity: 0.5;"><i class="fas fa-mountain" style="font-size: 3rem;"></i><p>Sem metas.</p></div>`;
+    container.innerHTML = `<div class="view-state"><h3>Nenhuma meta cadastrada</h3><p>Crie uma meta para acompanhar quanto falta para atingir seu objetivo.</p><button type="button" class="btn-cancel" onclick="openGoalModal()">Criar meta</button></div>`;
     return;
   }
   db.goals.forEach((g) => {
@@ -649,8 +669,8 @@ export function renderGoals() {
     card.className = 'goal-card';
     card.innerHTML = `
             <div class="card-actions">
-                <button class="btn-icon" onclick="openGoalModal(${g.id})"><i class="fas fa-pencil-alt"></i></button>
-                <button class="btn-icon" style="color:var(--danger)" onclick="deleteGoal(${g.id})"><i class="fas fa-trash"></i></button>
+                <button class="btn-icon" aria-label="Editar meta" title="Editar meta" onclick="openGoalModal(${g.id})"><i class="fas fa-pencil-alt"></i></button>
+                <button class="btn-icon btn-icon-danger" aria-label="Excluir meta" title="Excluir meta" onclick="deleteGoal(${g.id})"><i class="fas fa-trash"></i></button>
             </div>
             <div>
                 <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
@@ -673,11 +693,20 @@ export function renderCategoryChips(currentValue = null) {
   const container = document.getElementById('category-chips-container');
   const input = document.getElementById('trans-cat');
   container.innerHTML = '';
-  DEFAULT_CATEGORIES.forEach((cat) => {
-    const chip = document.createElement('div');
+  const recent = Object.values(db.years || {}).flatMap(year =>
+    Object.values(year.months || {}).flatMap(month => [...(month.fixed || []), ...(month.variable || [])])
+  ).sort((a, b) => Number(b.id) - Number(a.id));
+  const names = [...new Set(recent.map(item => String(item.cat || '').trim().toUpperCase()).filter(Boolean))].slice(0, 5);
+  const categories = [
+    ...names.map(name => ({ name, icon: 'fa-history' })),
+    ...DEFAULT_CATEGORIES.filter(category => !names.includes(category.name)),
+  ];
+  categories.forEach((cat) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
     chip.className = 'chip';
     if (currentValue === cat.name) chip.classList.add('active');
-    chip.innerHTML = `<i class="fas ${cat.icon}"></i> ${cat.name}`;
+    chip.innerHTML = `<i class="fas ${cat.icon}" aria-hidden="true"></i> ${escapeHTML(cat.name)}`;
     chip.onclick = () => {
       input.value = cat.name;
       document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
@@ -701,39 +730,17 @@ export function renderCards() {
 
   const currentMonthName = document.getElementById('month-select').value;
   const currentIdx = MONTHS.indexOf(currentMonthName);
-  const prevIdx = (currentIdx - 1 + 12) % 12;
-  const prevMonthName = MONTHS[prevIdx];
-
   if (!db.cards || db.cards.length === 0) {
     container.innerHTML =
-      '<p style="color:var(--text-muted); grid-column:1/-1; text-align:center; padding: 20px;">Nenhum cartão cadastrado.</p>';
+      '<div class="view-state"><h3>Nenhum cartão cadastrado</h3><p>Adicione um cartão para registrar compras no crédito e acompanhar a fatura.</p><button type="button" class="btn-cancel" onclick="openCardModal()">Adicionar cartão</button></div>';
     return;
   }
 
   db.cards.forEach((card) => {
     const closingDay = Number(card.closing) || 31;
-
-    const months = getMonths();
-    const prevMonthTotal = months[prevMonthName].variable
-      .filter((item) => {
-        if (item.method !== card.id) return false;
-        if (!item.date) return false;
-        const day = parseInt(item.date.split('-')[2]);
-        return day > closingDay;
-      })
-      .reduce((sum, item) => sum + Number(item.val), 0);
-
-    const currentMonthTotal = months[currentMonthName].variable
-      .filter((item) => {
-        if (item.method !== card.id) return false;
-        if (!item.date) return false;
-        const day = parseInt(item.date.split('-')[2]);
-        return day <= closingDay;
-      })
-      .reduce((sum, item) => sum + Number(item.val), 0);
-
-    const invoiceTotal = prevMonthTotal + currentMonthTotal;
-    const available = card.limit - invoiceTotal;
+    const invoice = cardInvoice(db, card, selectedYear, currentIdx);
+    const invoiceTotal = invoice.total;
+    const available = invoice.available;
     const pct = card.limit > 0 ? Math.min(100, (invoiceTotal / card.limit) * 100) : 0;
     const progressColor = available < 0 ? 'var(--danger)' : '#fff';
 
@@ -746,7 +753,7 @@ export function renderCards() {
                 <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${card.name}</div>
                 <div style="display:flex; gap: 8px;">
                     <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                    <button onclick="deleteCard('${card.id}')" class="btn-card-action" title="Excluir"><i class="fas fa-trash"></i></button>
+                    <button onclick="deleteCard('${card.id}')" class="btn-card-action btn-icon-danger" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
             <div style="margin-top:20px;">

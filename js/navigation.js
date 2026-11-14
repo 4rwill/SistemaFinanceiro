@@ -1,21 +1,20 @@
+import { monthlySummary } from './finance.js';
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
-import { db, saveData, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear, getAccumulatedBalanceUpToYear } from './model.js';
-import { ensureViewTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
+import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
+import { saveChanges } from './save-controller.js';
+import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
 // --- NAVEGAÇÃO ---
-export function switchView(viewId, btn) {
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.mobile-item').forEach(el => el.classList.remove('active'));
-
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        const sideBtn = document.querySelector(`.nav-item[onclick*="'${viewId}'"]`);
-        if (sideBtn) sideBtn.classList.add('active');
-    }
+export function switchView(viewId) {
+    document.querySelectorAll('.nav-item[data-view], .mobile-item[data-view]').forEach(item => {
+        const active = item.dataset.view === viewId;
+        item.classList.toggle('active', active);
+        if (active) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+    });
 
     document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
     document.getElementById(`view-${viewId}`).classList.add('active');
@@ -38,42 +37,29 @@ export function switchView(viewId, btn) {
         title.innerHTML = 'GESTÃO DE <span id="header-month-display">...</span>';
         selector.style.display = 'block';
         populateYearSelector();
-        ensureViewTemplateLoaded('monthly').then(() => {
-            renderMonthly({ viewState, updateCalculations });
-        });
+        showViewContent("monthly");
     }
     else if (viewId === 'dashboard') {
         title.innerText = "VISÃO GERAL";
-        selector.style.display = 'none';
-        ensureViewTemplateLoaded('dashboard').then(() => {
-            renderDashboard();
-        });
+        selector.style.display = 'block';
+        populateYearSelector();
+        showViewContent("dashboard");
     }
     else if (viewId === 'cards') {
         title.innerText = "MEUS CARTÕES";
         selector.style.display = 'block';
         populateYearSelector();
-        ensureViewTemplateLoaded('cards').then(() => {
-            renderCards();
-        });
+        showViewContent("cards");
     }
     else {
         title.innerText = "METAS & SONHOS";
         selector.style.display = 'none';
-        ensureViewTemplateLoaded('goals').then(() => {
-            renderGoals();
-        });
+        showViewContent("goals");
     }
 }
 
 export function handleMonthChange() {
-    if (document.getElementById('view-cards').classList.contains('active')) {
-        ensureViewTemplateLoaded('cards').then(() => renderCards());
-        return;
-    }
-    if (document.getElementById('view-monthly').classList.contains('active')) {
-        ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
-    }
+    return refreshActiveViews();
 }
 
 // --- SELETOR DE ANO ---
@@ -105,19 +91,7 @@ export function handleYearChange() {
     const yearBadgeLabel = document.getElementById('year-badge-label');
     if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
 
-    const monthSelect = document.getElementById('month-select');
-    if (monthSelect) {
-        const isCurrentYear = newYear === new Date().getFullYear();
-        monthSelect.value = isCurrentYear ? MONTHS[new Date().getMonth()] : 'janeiro';
-    }
-
-    if (document.getElementById('view-dashboard').classList.contains('active')) {
-        ensureViewTemplateLoaded('dashboard').then(() => renderDashboard());
-    } else if (document.getElementById('view-monthly').classList.contains('active')) {
-        ensureViewTemplateLoaded('monthly').then(() => renderMonthly({ viewState, updateCalculations }));
-    } else if (document.getElementById('view-cards').classList.contains('active')) {
-        ensureViewTemplateLoaded('cards').then(() => renderCards());
-    }
+    return refreshActiveViews();
 }
 
 // --- IMPORTAR / EXPORTAR ---
@@ -160,14 +134,16 @@ export function handleImport(input) {
             if (!parsed.goals) parsed.goals = [];
             if (!parsed.cards) parsed.cards = [];
 
-            Object.assign(db, parsed);
-            await saveData();
+            const result = await saveChanges(() => setDb(parsed));
+            if (!result) return;
             refreshActiveViews();
-            alert("Dados importados e salvos na nuvem com sucesso!");
+            alert(result.storage === 'memory'
+                ? 'Dados importados na demonstração. Nenhuma alteração foi salva na nuvem.'
+                : 'Dados importados e salvos na nuvem com sucesso!');
         } catch (err) {
             alert("Erro ao ler o arquivo: " + err.message);
         }
-        input.value = '';
+        finally { input.value = ''; }
     };
     reader.readAsText(file);
 }
@@ -175,18 +151,14 @@ export function handleImport(input) {
 // --- FILTROS E ORDENAÇÃO ---
 export function applyFilter(cat) {
     viewState.filter = cat;
-    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
-    const btn = document.querySelector(`.filter-btn[onclick*="'${cat}'"]`);
-    if (btn) btn.classList.add('active');
     renderMonthly({ viewState, updateCalculations });
+    if (cat === 'all') document.getElementById('filter-category')?.focus();
 }
 
 export function applyFilterFixed(cat) {
     viewState.filterFixed = cat;
-    document.querySelectorAll('.filter-btn-fixed').forEach(btn => btn.classList.remove('active'));
-    const btn = document.querySelector(`.filter-btn-fixed[onclick*="'${cat}'"]`);
-    if (btn) btn.classList.add('active');
     renderMonthly({ viewState, updateCalculations });
+    if (cat === 'all') document.getElementById('filter-category-fixed')?.focus();
 }
 
 export function applySort(col) {
@@ -196,16 +168,48 @@ export function applySort(col) {
 }
 
 // --- ATUALIZAÇÃO SEGURA DE VIEWS ---
-export function refreshActiveViews() {
-    if (document.getElementById('view-dashboard').classList.contains('active')) {
-        renderDashboard();
-    } else if (document.getElementById('view-monthly').classList.contains('active')) {
-        renderMonthly({ viewState, updateCalculations });
-    } else if (document.getElementById('view-cards').classList.contains('active')) {
-        renderCards();
-    } else if (document.getElementById('view-goals').classList.contains('active')) {
-        renderGoals();
+const renderViews = {
+    dashboard: renderDashboard,
+    monthly: () => renderMonthly({ viewState, updateCalculations }),
+    cards: renderCards,
+    goals: renderGoals,
+};
+const pendingViews = new Map();
+
+function showViewContent(viewId) {
+    const id = 'view-' + viewId;
+    const container = document.getElementById(id);
+    if (pendingViews.has(viewId)) return pendingViews.get(viewId);
+    if (isTemplateLoaded(id)) {
+        renderViews[viewId]();
+        return;
     }
+
+    const restoreFocus = container.contains?.(document.activeElement);
+    container.innerHTML = '<div class="view-state" role="status" tabindex="-1">Carregando tela…</div>';
+    if (restoreFocus) container.firstElementChild?.focus();
+    const request = ensureViewTemplateLoaded(viewId).then(() => {
+        if (!container.classList.contains('active')) return;
+        renderViews[viewId]();
+        if (restoreFocus) {
+            container.setAttribute('tabindex', '-1');
+            container.focus();
+        }
+    }, error => {
+        console.error(error);
+        container.innerHTML = '<div class="view-state"><h3 role="alert">Não foi possível carregar esta tela</h3><p>Confira a conexão e tente novamente.</p><button type="button" class="btn-cancel">Tentar novamente</button></div>';
+        const retry = container.querySelector('button');
+        retry.onclick = () => showViewContent(viewId);
+        if (container.classList.contains('active')) retry.focus();
+    }).finally(() => pendingViews.delete(viewId));
+    pendingViews.set(viewId, request);
+    return request;
+}
+
+export function refreshActiveViews() {
+    const viewId = Object.keys(renderViews).find(id =>
+        document.getElementById('view-' + id).classList.contains('active'));
+    if (viewId) return showViewContent(viewId);
 }
 
 // --- CÁLCULOS E GRÁFICOS MINI ---
@@ -216,40 +220,13 @@ export function updateCalculations() {
 
     if (!document.getElementById('m-prev-balance')) return;
 
-    let previousBalanceReal = getAccumulatedBalanceUpToYear(selectedYear);
-
-    for (let i = 0; i < currentIndex; i++) {
-        const m = MONTHS[i];
-        const d = getMonths()[m];
-
-        const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-        const fixedPaid = d.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-
-        const expVar = d.variable.reduce((a, b) => {
-            if (!b.method || b.method === 'debit') return a + Number(b.val);
-            return a;
-        }, 0);
-
-        previousBalanceReal += (inc - (fixedPaid + expVar));
-    }
-
     const currentData = getMonths()[currentMonthName];
-    const currentInc = currentData.income.reduce((a, b) => a + Number(b.val), 0);
-
-    const currentFixedPaid = currentData.fixed.filter(x => x.paid).reduce((a, b) => a + Number(b.val), 0);
-    const currentFixedTotal = currentData.fixed.reduce((a, b) => a + Number(b.val), 0);
-
-    const currentVar = currentData.variable.reduce((a, b) => {
-        if (!b.method || b.method === 'debit') return a + Number(b.val);
-        return a;
-    }, 0);
-
-    const currentExpPaid = currentFixedPaid + currentVar;
-    const currentExpCommitted = currentFixedTotal + currentVar;
-
-    const totalBalanceReal = previousBalanceReal + currentInc - currentExpPaid;
-    const totalBalanceCommitted = previousBalanceReal + currentInc - currentExpCommitted;
-
+    const totals = monthlySummary(db, selectedYear, currentIndex);
+    const previousBalanceReal = totals.previousBalance;
+    const currentInc = totals.income;
+    const currentExpPaid = totals.cashExpenses;
+    const totalBalanceReal = totals.balance;
+    const totalBalanceCommitted = totals.projectedBalance;
     document.getElementById('m-prev-balance').innerText = formatBRL(previousBalanceReal);
     document.getElementById('m-balance').innerText = formatBRL(totalBalanceReal);
 
@@ -332,5 +309,6 @@ export function toggleDataset(index) {
     const items = document.querySelectorAll('.custom-legend-item');
     if (items[index]) {
         items[index].classList.toggle('hidden');
+        items[index].setAttribute('aria-pressed', String(!items[index].classList.contains('hidden')));
     }
 }

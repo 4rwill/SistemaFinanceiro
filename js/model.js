@@ -2,20 +2,8 @@
 
 // --- CONFIGURAÇÃO E DADOS ---
 export const DB_KEY = 'SIP_FINANCE_V3';
-export const MONTHS = [
-  'janeiro',
-  'fevereiro',
-  'marco',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
+import { MONTHS, monthlySummary } from './finance.js';
+export { MONTHS };
 
 // --- FIREBASE SETUP (O NOVO MOTOR) ---
 // Pega as ferramentas que carregamos no HTML (window.SIP_FIREBASE)
@@ -33,8 +21,21 @@ export const {
 
 let licensed = false;
 let demoMode = false;
-export function setSessionAccess(value) { licensed = value; demoMode = false; }
+let sessionRevision = 0;
+const sessionListeners = new Set();
+export function onSessionChange(listener) {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+function advanceSession() {
+  sessionRevision++;
+  sessionListeners.forEach(listener => listener());
+}
+export function getSessionRevision() { return sessionRevision; }
+let pendingSave = null;
+export function setSessionAccess(value) { advanceSession(); licensed = value; demoMode = false; }
 export function resetMemory() {
+  advanceSession();
   Object.keys(db).forEach(key => delete db[key]);
   Object.assign(db, { years: { [new Date().getFullYear()]: { months: createEmptyMonths() } }, goals: [], cards: [] });
 }
@@ -109,31 +110,7 @@ export function getAvailableYears() {
 
 // Retorna o saldo histórico acumulado de todos os anos anteriores ao ano alvo
 export function getAccumulatedBalanceUpToYear(targetYear) {
-  let accumulated = 0;
-  if (!db.years) return 0;
-
-  const previousYears = Object.keys(db.years)
-    .map(Number)
-    .filter((y) => y < targetYear)
-    .sort((a, b) => a - b);
-
-  previousYears.forEach((y) => {
-    const monthsData = db.years[y].months;
-    if (!monthsData) return;
-    MONTHS.forEach((m) => {
-      const d = monthsData[m];
-      if (!d) return;
-      const inc = d.income.reduce((a, b) => a + Number(b.val), 0);
-      const fixedPaid = d.fixed.filter((x) => x.paid).reduce((a, b) => a + Number(b.val), 0);
-      const expVar = d.variable.reduce((a, b) => {
-        if (!b.method || b.method === 'debit') return a + Number(b.val);
-        return a;
-      }, 0);
-      accumulated += inc - (fixedPaid + expVar);
-    });
-  });
-
-  return accumulated;
+  return monthlySummary(db, targetYear, -1).balance;
 }
 
 // Permite substituir o conteúdo do db sem reatribuir o binding do módulo
@@ -181,6 +158,7 @@ export function setModelHooks(hooks = {}) {
 // Mantém a lógica de observer no Model, mas permite que o Controller lide com UI via callbacks
 export function startAuthObserver(handler) {
   return onAuthStateChanged(auth, async (user) => {
+    advanceSession();
     currentUser = user || null;
     await handler(user || null);
   });
@@ -208,12 +186,18 @@ export async function logoutGoogle() {
 export async function loadDataCloud() {
   if (!currentUser || !licensed || demoMode) throw new Error("Acesso não autorizado.");
   const loadingUid = currentUser.uid;
+  const loadingRevision = sessionRevision;
 
   // Tenta pegar do Firebase
   const userRef = doc(firestore, 'users', currentUser.uid);
   const docSnap = await getDoc(userRef);
-  if (currentUser?.uid !== loadingUid || !licensed || demoMode) throw new Error("Sessão alterada durante carregamento.");
+  if (sessionRevision !== loadingRevision || currentUser?.uid !== loadingUid || !licensed || demoMode) {
+    throw saveError('app/session-changed', 'Sessão alterada durante carregamento.');
+  }
 
+  if (!docSnap.exists() && docSnap.metadata?.fromCache) {
+    throw new Error('Não foi possível confirmar os dados da conta no servidor.');
+  }
   if (docSnap.exists()) {
     // CENÁRIO 1: Já tem dados na nuvem -> Baixa e usa
     console.log('Dados encontrados na nuvem!');
@@ -278,47 +262,51 @@ export async function loadDataCloud() {
   }
 }
 
-// Função de Salvar atualizada para o Firebase
-export async function saveData() {
-  if (demoMode) {
-    modelHooks.updateCalculations?.();
-    return;
-  }
-  if (!currentUser || !licensed) throw new Error('Acesso não autorizado.');
-
-  const userRef = doc(firestore, 'users', currentUser.uid);
-
-  try {
-    await setDoc(userRef, db);
-    if (typeof modelHooks.showToast === 'function') modelHooks.showToast();
-    if (typeof modelHooks.updateCalculations === 'function') modelHooks.updateCalculations();
-  } catch (e) {
-    console.error('Erro ao salvar na nuvem:', e);
-    alert(e.code === 'permission-denied' ? 'Seu acesso mudou. Atualize a página para verificar sua licença.' : 'Erro ao salvar: confira sua conexão.');
-  }
+function saveError(code, message) {
+  return Object.assign(new Error(message), { code });
 }
 
-export async function resetSystem() {
-  if (confirm('CUIDADO: Isso apagará TODOS os dados NA NUVEM permanentemente. Continuar?')) {
-    // 1. Zera a memória local (nova estrutura com years)
-    Object.keys(db).forEach((key) => delete db[key]);
-    Object.assign(db, {
-      years: { [new Date().getFullYear()]: { months: createEmptyMonths() } },
-      goals: [],
-      cards: [],
-    });
-
-    // Feedback visual para o usuário não achar que travou
-    const statusToast = document.getElementById('toast');
-    if (statusToast) {
-      statusToast.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Apagando nuvem...';
-      statusToast.classList.add('show');
-    }
-
-    // 2. ESPERA o Firebase confirmar que apagou lá na nuvem
-    await saveData();
-
-    // 3. Só agora recarrega a página
-    location.reload();
+// O callback deve ser síncrono. Alterações de usuário entram aqui, antes da gravação,
+// para que uma falha possa desfazê-las sem perder o preenchimento dos formulários.
+// Resolve com { storage: 'cloud' | 'memory' }; rejeita em qualquer falha.
+export async function saveData(change = () => {}) {
+  if (!demoMode && (!currentUser || !licensed)) {
+    throw saveError('app/access-denied', 'Acesso não autorizado.');
   }
+  const revision = sessionRevision;
+  if (pendingSave?.revision === revision) {
+    throw saveError('app/save-in-progress', 'Aguarde o salvamento atual antes de tentar novamente.');
+  }
+  const operation = { revision };
+  const before = structuredClone(db);
+  const storage = demoMode ? 'memory' : 'cloud';
+  pendingSave = operation;
+  try {
+    change(db);
+    if (storage === 'cloud') {
+      const userRef = doc(firestore, 'users', currentUser.uid);
+      await setDoc(userRef, structuredClone(db));
+    }
+    if (revision !== sessionRevision) {
+      throw saveError('app/session-changed', 'A sessão mudou durante o salvamento.');
+    }
+  } catch (error) {
+    // Uma operação antiga nunca deve restaurar dados por cima da sessão nova.
+    if (revision === sessionRevision) {
+      Object.keys(db).forEach(key => delete db[key]);
+      Object.assign(db, before);
+    } else {
+      throw saveError('app/session-changed', 'A sessão mudou durante o salvamento.');
+    }
+    throw error;
+  } finally {
+    if (pendingSave === operation) pendingSave = null;
+  }
+  const result = { storage };
+  // Falha de renderização não transforma uma gravação confirmada em falha de dados.
+  for (const [hook, args] of [['showToast', [result]], ['updateCalculations', []]]) {
+    try { modelHooks[hook]?.(...args); }
+    catch (error) { console.error('Erro ao atualizar interface após salvar:', error); }
+  }
+  return result;
 }

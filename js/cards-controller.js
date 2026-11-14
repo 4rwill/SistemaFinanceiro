@@ -1,7 +1,9 @@
 // cards-controller.js — Lógica de Cartões de Crédito e Faturas
 
-import { db, saveData, selectedYear, MONTHS } from './model.js';
+import { db, selectedYear, MONTHS } from './model.js';
+import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
+import { cardInvoice } from './finance.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
 // usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
@@ -68,14 +70,16 @@ export async function saveCardForm() {
     
     const cardData = { name, limit, closing, color: selectedCardColor };
     
-    if (currentCardId) { 
-        const idx = db.cards.findIndex(c => c.id === currentCardId); 
-        if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData }; 
-    } else { 
-        db.cards.push({ id: 'card_' + Date.now(), ...cardData }); 
-    }
-    
-    await saveData();
+    const result = await saveChanges(() => {
+        if (currentCardId) {
+            const idx = db.cards.findIndex(c => c.id === currentCardId);
+            if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData };
+        } else {
+            db.cards.push({ id: 'card_' + Date.now(), ...cardData });
+        }
+
+    });
+    if (!result) return;
     closeCardModal();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
 }
@@ -84,38 +88,42 @@ export async function deleteCard(id) {
     if (confirm("Excluir cartão? Isso não afeta as transações lançadas.")) {
         const idx = db.cards.findIndex(c => c.id === id);
         if (idx > -1) { 
-            db.cards.splice(idx, 1); 
-            await saveData(); 
+            const result = await saveChanges(() => db.cards.splice(idx, 1));
+            if (!result) return;
             if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews(); 
         }
     }
 }
 
 export async function payInvoice(cardId, amount) {
+    const card = db.cards.find(item => item.id === cardId);
+    const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
+    if (!card || monthIndex < 0) return;
+    amount = cardInvoice(db, card, selectedYear, monthIndex).total;
+    if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
     if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
         const cardObj = db.cards.find(c => c.id === cardId);
         const cardName = cardObj ? cardObj.name : 'Cartão';
         
         const dateObj = new Date();
-        const strDate = dateObj.toISOString().split('T')[0];
+        const strDate = `${selectedYear}-${String(monthIndex + 1).padStart(2, '0')}-01`;
 
-        // Certifica-se que está inserindo no ano e mês correntes da view,
-        // mas marcando a transação como 'Hoje'
+        // O lançamento pertence ao período da fatura; não usa uma data de outro mês.
         const activeMonthIndex = MONTHS.findIndex(
             m => document.getElementById('month-select').value === m
         );
         const activeMonth = activeMonthIndex > -1 ? MONTHS[activeMonthIndex] : MONTHS[dateObj.getMonth()];
 
-        db.years[selectedYear].months[activeMonth].variable.push({
+        const result = await saveChanges(() => db.years[selectedYear].months[activeMonth].variable.push({
             id: Date.now(),
             desc: `Pagamento Fatura ${cardName}`,
             val: amount,
             date: strDate,
             cat: 'Cartão de Crédito',
-            method: 'debit'
-        });
-
-        await saveData();
+            method: 'debit',
+            invoicePayment: { cardId, year: selectedYear, month: monthIndex },
+        }));
+        if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     }
 }

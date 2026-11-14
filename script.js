@@ -16,10 +16,13 @@ import {
     loginGoogle,
     logoutGoogle,
     loadDataCloud,
-    saveData,
-    resetSystem,
     setModelHooks,
+    getSessionRevision,
 } from './js/model.js';
+import { resetSystem } from './js/save-controller.js';
+import { startOnboarding, setOnboardingVisible } from './js/onboarding.js';
+import { changeTransactionType } from './js/transactions.js';
+window.changeTransactionType = changeTransactionType;
 
 import {
     setupUI,
@@ -49,7 +52,7 @@ import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
-import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, delRow, toggleStatus } from './js/transactions.js';
+import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus } from './js/transactions.js';
 import { 
     viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange,
     exportData, triggerImport, handleImport, applyFilter, applyFilterFixed, applySort,
@@ -75,7 +78,10 @@ async function startApplication() {
                     if (name) name.textContent = user.displayName || 'Usuário';
                     if (email) email.textContent = user.email || '';
                 }
+                const revision = getSessionRevision();
                 await loadDataCloud();
+                if (revision !== getSessionRevision()) return;
+                startOnboarding(user.uid);
                 await setupUI({ viewState, updateCalculations });
                 populateYearSelector();
             },
@@ -87,6 +93,10 @@ async function startApplication() {
     } catch (error) {
         console.error(error);
         document.getElementById('startup-message').textContent = 'Falha ao iniciar. Confira a conexão e recarregue.';
+        const retry = document.getElementById('startup-retry');
+        retry.hidden = false;
+        retry.onclick = () => location.reload();
+        retry.focus();
     }
 }
 if (document.readyState === 'complete') startApplication();
@@ -98,6 +108,11 @@ window.logoutGoogle = logoutGoogle;
 window.resetSystem = resetSystem;
 
 window.switchView = switchView;
+window.toggleFirstSteps = visible => {
+    setOnboardingVisible(visible);
+    renderDashboard();
+    document.getElementById(visible ? 'first-steps-title' : 'first-steps-reopen')?.focus();
+};
 window.handleMonthChange = handleMonthChange;
 window.handleYearChange = handleYearChange;
 window.populateYearSelector = populateYearSelector;
@@ -118,6 +133,7 @@ window.toggleStatus = toggleStatus;
 window.togglePrivacyMode = togglePrivacyMode;
 window.refreshActiveViews = refreshActiveViews;
 window.toggleAllMonths = toggleAllMonths;
+window.updateTransactionRecurrenceSummary = updateTransactionRecurrenceSummary;
 window.toggleMethodStyle = toggleMethodStyle;
 
 window.toggleMobileMenu = toggleMobileMenu;

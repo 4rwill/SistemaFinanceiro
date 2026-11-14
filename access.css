@@ -11,6 +11,8 @@ body:not([data-access="app"]) > .bottom-nav { display:none !important; }
 .splash-spinner { width:26px; height:26px; margin-top:10px; border:2px solid #334155; border-top-color:#fbbf24; border-radius:50%; animation:splash-spin .9s linear infinite; }
 .access-splash #startup-message { max-width:380px; color:#b8c5d6; line-height:1.5; }
 .access-splash #startup-message:empty { display:none; }
+.access-splash:has(#startup-retry:not([hidden])) .splash-spinner { display:none; }
+.access-splash #startup-retry { flex: 0 0 auto; }
 @keyframes splash-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .splash-spinner { animation:none; } }
 .account-profile { cursor:pointer; transition:background .15s, border-color .15s; }
@@ -33,7 +35,8 @@ body:has(#access-root:not([hidden])) { overflow:hidden !important; }
 .access-card .password-toggle { position:absolute; right:3px; top:50%; transform:translateY(-50%); display:flex; align-items:center; justify-content:center; width:44px; height:44px; min-height:44px; padding:0; margin:0; border:0; background:transparent; color:#94a3b8; border-radius:7px; }
 .access-card .password-toggle:hover { color:#fbbf24; background:rgba(251,191,36,.08); }
 .access-card button,.access-card a,.access-tools button,.admin-shell button { display:inline-block; padding:11px 16px; border-radius:9px; border:1px solid #475569; background:#1e293b; color:#e2e8f0; font:inherit; cursor:pointer; text-decoration:none; margin:5px 4px 5px 0; }
-.access-card .primary,.admin-shell .primary { background:#fbbf24; color:#111827; border-color:#fbbf24; font-weight:600; }
+.access-card .primary,.admin-shell .primary { background:var(--action-primary); color:#111827; border-color:var(--action-primary); font-weight:600; }
+.access-card .primary:hover:not(:disabled),.admin-shell .primary:hover:not(:disabled) { background:var(--action-primary-hover); border-color:var(--action-primary-hover); }
 .access-card button:disabled,.admin-shell button:disabled { opacity:.5; cursor:wait; }
 .access-feedback { white-space:pre-line; color:#fcd34d !important; min-height:24px; }
 .access-tools { position:static; flex-shrink:0; width:100%; box-sizing:border-box; margin-bottom:20px; padding:10px 14px; border:1px solid #334155; border-radius:12px; background:#111d30; color:#e2e8f0; font-size:12px; }

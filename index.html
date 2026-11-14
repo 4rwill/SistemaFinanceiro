@@ -23,7 +23,7 @@
 </head>
 
 <body>
-    <section id="access-root"><div class="access-splash" role="status" aria-label="Carregando S.I.P Finance"><svg class="splash-logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8 7 21l25 13 25-13L32 8Zm-25 24 25 13 25-13M7 44l25 13 25-13" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="splash-brand">S.I.P FINANCE</span><span class="splash-spinner" aria-hidden="true"></span><p id="startup-message"></p></div></section>
+    <section id="access-root"><div class="access-splash" role="status" aria-label="Carregando S.I.P Finance"><svg class="splash-logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8 7 21l25 13 25-13L32 8Zm-25 24 25 13 25-13M7 44l25 13 25-13" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="splash-brand">S.I.P FINANCE</span><span class="splash-spinner" aria-hidden="true"></span><p id="startup-message" role="alert"></p><button type="button" id="startup-retry" class="btn-cancel" hidden>Tentar novamente</button></div></section>
     <div id="modal-root"></div>
 
     <aside class="sidebar">
@@ -32,19 +32,19 @@
         </div>
 
         <nav>
-            <div class="nav-item active" onclick="switchView('dashboard', this)">
+            <div class="nav-item active" data-view="dashboard" aria-current="page" onclick="switchView('dashboard')">
                 <i class="fas fa-chart-pie"></i> Panorama
             </div>
 
-            <div class="nav-item" onclick="switchView('monthly', this)">
+            <div class="nav-item" data-view="monthly" onclick="switchView('monthly')">
                 <i class="fas fa-calendar-check"></i> Gestão Mensal
             </div>
 
-            <div class="nav-item" onclick="switchView('cards', this)">
+            <div class="nav-item" data-view="cards" onclick="switchView('cards')">
                 <i class="fas fa-credit-card"></i> Cartões
             </div>
 
-            <div class="nav-item" onclick="switchView('goals', this)">
+            <div class="nav-item" data-view="goals" onclick="switchView('goals')">
                 <i class="fas fa-bullseye"></i> Metas & Sonhos
             </div>
 
@@ -96,12 +96,12 @@
 
     <!-- Mobile -->
     <nav class="mobile-nav">
-        <div class="mobile-item active" onclick="switchView('dashboard', this)">
+        <div class="mobile-item active" data-view="dashboard" aria-current="page" onclick="switchView('dashboard')">
             <i class="fas fa-chart-pie"></i>
             <span>Geral</span>
         </div>
 
-        <div class="mobile-item" onclick="switchView('monthly', this)">
+        <div class="mobile-item" data-view="monthly" onclick="switchView('monthly')">
             <i class="fas fa-calendar-check"></i>
             <span>Mensal</span>
         </div>
@@ -110,7 +110,7 @@
             <i class="fas fa-plus"></i>
         </div>
 
-        <div class="mobile-item" onclick="switchView('cards', this)">
+        <div class="mobile-item" data-view="cards" onclick="switchView('cards')">
             <i class="fas fa-credit-card"></i> Cartões
         </div>
 
@@ -125,7 +125,7 @@
             <div class="header-title-group">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <h2 id="page-title">VISÃO GERAL</h2>
-                    <button id="btn-privacy-toggle" onclick="togglePrivacyMode()"
+                    <button aria-label="Mostrar ou ocultar valores" id="btn-privacy-toggle" onclick="togglePrivacyMode()"
                         style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: color 0.2s;">
                         <i class="fas fa-eye-slash" id="privacy-icon"></i>
                     </button>
@@ -137,18 +137,18 @@
             </div>
 
 
-            <div id="month-control" style="display: none;">
+            <div id="month-control" style="display: block;">
                 <div class="header-actions-container">
 
 
                     <div class="select-wrapper">
-                        <select id="year-select" onchange="handleYearChange()">
+                        <select aria-label="Ano" id="year-select" onchange="handleYearChange()">
                             <!-- Preenchido dinamicamente por populateYearSelector() -->
                         </select>
                     </div>
 
                     <div class="select-wrapper">
-                        <select id="month-select" onchange="handleMonthChange()">
+                        <select aria-label="Mês" id="month-select" onchange="handleMonthChange()">
                             <option value="janeiro">JANEIRO</option>
                             <option value="fevereiro">FEVEREIRO</option>
                             <option value="marco">MARÇO</option>
