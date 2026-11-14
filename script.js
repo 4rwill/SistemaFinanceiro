@@ -19,6 +19,8 @@ import {
     setModelHooks,
 } from './js/model.js';
 import { resetSystem } from './js/save-controller.js';
+import { changeTransactionType } from './js/transactions.js';
+window.changeTransactionType = changeTransactionType;
 
 import {
     setupUI,
@@ -48,7 +50,7 @@ import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
-import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, delRow, toggleStatus } from './js/transactions.js';
+import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus } from './js/transactions.js';
 import { 
     viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange,
     exportData, triggerImport, handleImport, applyFilter, applyFilterFixed, applySort,
@@ -117,6 +119,7 @@ window.toggleStatus = toggleStatus;
 window.togglePrivacyMode = togglePrivacyMode;
 window.refreshActiveViews = refreshActiveViews;
 window.toggleAllMonths = toggleAllMonths;
+window.updateTransactionRecurrenceSummary = updateTransactionRecurrenceSummary;
 window.toggleMethodStyle = toggleMethodStyle;
 
 window.toggleMobileMenu = toggleMobileMenu;

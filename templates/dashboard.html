@@ -1,6 +1,9 @@
 <section class="dashboard-intro">
   <div><p class="dashboard-eyebrow">SEU MÊS EM FOCO</p><h3 id="dashboard-period" aria-live="polite">Resumo mensal</h3><p>Acompanhe o caixa e o que já está comprometido neste período.</p></div>
-  <button type="button" class="btn-cancel" onclick="switchView('monthly')">Ver lançamentos <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+  <div class="dashboard-entry-actions">
+    <button type="button" class="btn-save" onclick="openTransactionModal('variable')">Novo lançamento</button>
+    <button type="button" class="btn-cancel" onclick="switchView('monthly')">Ver lançamentos <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+  </div>
 </section>
 <div class="kpi-grid dashboard-kpis">
   <div class="card accent">

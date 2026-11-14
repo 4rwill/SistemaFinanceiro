@@ -132,12 +132,24 @@
 
 <div id="trans-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trans-modal-title">
   <form class="modal-box" onsubmit="event.preventDefault(); saveTransactionForm()" novalidate>
-    <h3 id="trans-modal-title" style="margin-bottom: 20px;">Nova Transação</h3>
+    <div class="transaction-modal-heading">
+      <h3 id="trans-modal-title">Nova Transação</h3>
+      <p id="trans-period"></p>
+    </div>
 
     <div id="trans-fields">
+    <div class="form-group">
+      <label for="trans-kind">Tipo de lançamento</label>
+      <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
+        <option value="variable">Gasto variável</option>
+        <option value="fixed">Despesa fixa</option>
+        <option value="income">Entrada</option>
+      </select>
+    </div>
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
 
+    <div class="transaction-main-fields">
     <div class="form-group">
       <label for="trans-desc">Descrição</label>
       <input
@@ -166,6 +178,7 @@
         style="border-bottom: 1px solid #334155; padding: 10px 0;"
       />
       <p id="trans-val-error" class="field-error"></p>
+    </div>
     </div>
 
     <div class="form-group" id="field-date" style="display: none;">
@@ -214,29 +227,11 @@
       </label>
     </div>
 
-    <div class="form-group" id="field-months" style="display: none;">
-      <label style="margin-bottom: 10px;">Repetir em quais meses?</label>
+    <details class="form-group" id="field-months" style="display: none;">
+      <summary>Repetição <span id="trans-recurrence-summary">Somente neste mês</span></summary>
 
-      <div class="recurrence-box" style="background: transparent; border: none; padding: 0;">
-        <div style="margin-bottom: 10px; text-align: right;">
-          <button
-            type="button"
-            onclick="toggleAllMonths()"
-            style="
-              background: transparent;
-              color: var(--primary);
-              border: 1px solid var(--primary);
-              cursor: pointer;
-              font-size: 0.75rem;
-              padding: 4px 12px;
-              border-radius: 20px;
-            "
-          >
-            Marcar/Desmarcar Todos
-          </button>
-        </div>
-
-        <div class="month-grid">
+      <div class="recurrence-box">
+        <div class="month-grid" onchange="updateTransactionRecurrenceSummary()">
           <label class="month-check"><input type="checkbox" value="janeiro" />JAN</label>
           <label class="month-check"><input type="checkbox" value="fevereiro" />FEV</label>
           <label class="month-check"><input type="checkbox" value="marco" />MAR</label>
@@ -250,13 +245,15 @@
           <label class="month-check"><input type="checkbox" value="novembro" />NOV</label>
           <label class="month-check"><input type="checkbox" value="dezembro" />DEZ</label>
         </div>
+        <button type="button" class="recurrence-toggle-all" onclick="toggleAllMonths()">Marcar ou desmarcar todos</button>
       </div>
-    </div>
+    </details>
 
     </div>
     <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transaction-form-actions">
       <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+      <button type="button" id="trans-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
       <button type="submit" id="trans-save" class="btn-save">Salvar</button>
     </div>
   </form>
