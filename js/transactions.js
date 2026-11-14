@@ -13,6 +13,17 @@ let currentTransId = null;
 let currentTransType = null;
 let originalDesc = null;
 
+function fitTransactionModal() {
+    const viewport = window.visualViewport;
+    const modal = document.getElementById('trans-modal-overlay');
+    if (!viewport || !modal?.classList.contains('open')) return;
+    modal.style.setProperty('--transaction-viewport-top', `${viewport.offsetTop}px`);
+    modal.style.setProperty('--transaction-viewport-height', `${viewport.height}px`);
+}
+
+window.visualViewport?.addEventListener('resize', fitTransactionModal);
+window.visualViewport?.addEventListener('scroll', fitTransactionModal);
+
 export function openTransactionModal(type, id = null) {
     if (isTransactionSaving()) return;
     resetTransactionFeedback();
@@ -145,6 +156,7 @@ export function openTransactionModal(type, id = null) {
         }
     }
     modal.classList.add('open');
+    fitTransactionModal();
     document.getElementById('trans-desc').focus();
 }
 

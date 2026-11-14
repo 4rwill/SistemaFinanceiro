@@ -132,10 +132,12 @@
 
 <div id="trans-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trans-modal-title">
   <form class="modal-box" onsubmit="event.preventDefault(); saveTransactionForm()" novalidate>
-    <h3 id="trans-modal-title" style="margin-bottom: 20px;">Nova Transação</h3>
+    <div class="transaction-modal-heading">
+      <h3 id="trans-modal-title">Nova Transação</h3>
+      <p id="trans-period"></p>
+    </div>
 
     <div id="trans-fields">
-    <p id="trans-period" class="kpi-help"></p>
     <div class="form-group">
       <label for="trans-kind">Tipo de lançamento</label>
       <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
@@ -147,6 +149,7 @@
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
 
+    <div class="transaction-main-fields">
     <div class="form-group">
       <label for="trans-desc">Descrição</label>
       <input
@@ -175,6 +178,7 @@
         style="border-bottom: 1px solid #334155; padding: 10px 0;"
       />
       <p id="trans-val-error" class="field-error"></p>
+    </div>
     </div>
 
     <div class="form-group" id="field-date" style="display: none;">
@@ -266,8 +270,8 @@
     <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transaction-form-actions">
       <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
-      <button type="submit" id="trans-save" class="btn-save">Salvar</button>
       <button type="button" id="trans-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
+      <button type="submit" id="trans-save" class="btn-save">Salvar</button>
     </div>
   </form>
 </div>
