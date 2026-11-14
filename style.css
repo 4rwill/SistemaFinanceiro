@@ -636,7 +636,7 @@ select option {
 }
 
 .recurrence-box {
-    padding: 8px 3px 3px;
+    padding-block: 8px 3px;
 }
 
 .form-group {
@@ -720,6 +720,7 @@ select option {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
+#field-months .month-check:focus-within { outline-offset: -2px; }
 #field-months .recurrence-toggle-all {
     min-height: 32px;
     padding: 4px 2px;
@@ -903,7 +904,6 @@ select option {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 5px;
-    max-width: 295px;
 }
 
 #field-months .month-check {
