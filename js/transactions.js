@@ -34,12 +34,13 @@ export function openTransactionModal(type, id = null) {
     const pad = (n) => n < 10 ? '0' + n : n;
     const minDate = `${year}-${pad(monthIndex + 1)}-01`;
     const lastDayObj = new Date(year, monthIndex + 1, 0);
-    const maxDate = lastDayObj.toISOString().split('T')[0];
+    const maxDate = `${year}-${pad(monthIndex + 1)}-${pad(lastDayObj.getDate())}`;
 
     dateInput.min = minDate;
     dateInput.max = maxDate;
 
-    const hoje = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const hoje = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     if (hoje >= minDate && hoje <= maxDate) {
         dateInput.value = hoje;
     } else {
@@ -78,6 +79,12 @@ export function openTransactionModal(type, id = null) {
     currentTransType = type;
     currentTransId = id;
     originalDesc = null;
+    const typeSelect = document.getElementById('trans-kind');
+    if (typeSelect) { typeSelect.value = type; typeSelect.disabled = id !== null; }
+    const period = document.getElementById('trans-period');
+    if (period) period.textContent = `Período: ${m === 'marco' ? 'março' : m} de ${year}`;
+    const another = document.getElementById('trans-save-another');
+    if (another) another.hidden = id !== null;
 
     if (type === 'fixed') {
         document.getElementById('field-months').style.display = 'block';
@@ -133,6 +140,7 @@ export function openTransactionModal(type, id = null) {
             }
             if (type === 'fixed') {
                 document.getElementById('trans-paid').checked = item.paid;
+                document.getElementById('trans-cat').value = item.cat || '';
             }
         }
     }
@@ -158,7 +166,16 @@ export function toggleAllMonths() {
     checkboxes.forEach(c => c.checked = !allChecked);
 }
 
-export async function saveTransactionForm() {
+export function changeTransactionType(type) {
+    if (isTransactionSaving() || currentTransId !== null) return;
+    const description = document.getElementById('trans-desc').value;
+    const value = document.getElementById('trans-val').value;
+    openTransactionModal(type);
+    document.getElementById('trans-desc').value = description;
+    document.getElementById('trans-val').value = value;
+}
+
+export async function saveTransactionForm(addAnother = false) {
     if (isTransactionSaving()) return;
     const currentMonth = document.getElementById('month-select').value;
     const type = currentTransType;
@@ -258,6 +275,12 @@ export async function saveTransactionForm() {
         if (!finishTransactionSave(operation)) result = null;
     }
     if (!result) return;
+    if (addAnother && currentTransId === null) {
+        if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+        openTransactionModal(type);
+        showTransactionFeedback('Lançamento salvo. Preencha o próximo.', 'success');
+        return;
+    }
     showTransactionFeedback(result.storage === 'memory'
         ? 'Lançamento adicionado à demonstração. Nenhum dado foi salvo na nuvem.'
         : 'Lançamento salvo na nuvem.', 'success');

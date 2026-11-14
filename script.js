@@ -19,6 +19,8 @@ import {
     setModelHooks,
 } from './js/model.js';
 import { resetSystem } from './js/save-controller.js';
+import { changeTransactionType } from './js/transactions.js';
+window.changeTransactionType = changeTransactionType;
 
 import {
     setupUI,

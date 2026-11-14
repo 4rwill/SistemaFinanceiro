@@ -135,6 +135,15 @@
     <h3 id="trans-modal-title" style="margin-bottom: 20px;">Nova Transação</h3>
 
     <div id="trans-fields">
+    <p id="trans-period" class="kpi-help"></p>
+    <div class="form-group">
+      <label for="trans-kind">Tipo de lançamento</label>
+      <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
+        <option value="variable">Gasto variável</option>
+        <option value="fixed">Despesa fixa</option>
+        <option value="income">Entrada</option>
+      </select>
+    </div>
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
 
@@ -258,6 +267,7 @@
     <div class="transaction-form-actions">
       <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
       <button type="submit" id="trans-save" class="btn-save">Salvar</button>
+      <button type="button" id="trans-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
     </div>
   </form>
 </div>

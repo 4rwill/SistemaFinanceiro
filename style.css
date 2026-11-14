@@ -656,6 +656,9 @@ select option {
     overflow-y: auto;
     overscroll-behavior: contain;
 }
+.dashboard-entry-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#trans-modal-overlay .transaction-form-actions { flex-wrap: wrap; padding-bottom: env(safe-area-inset-bottom, 0px); }
+#trans-modal-overlay .transaction-form-actions > button { flex: 1 1 120px; }
 
 #trans-fields[aria-busy="true"] .category-chips { pointer-events: none; opacity: 0.65; }
 

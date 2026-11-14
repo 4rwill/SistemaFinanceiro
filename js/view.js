@@ -652,11 +652,20 @@ export function renderCategoryChips(currentValue = null) {
   const container = document.getElementById('category-chips-container');
   const input = document.getElementById('trans-cat');
   container.innerHTML = '';
-  DEFAULT_CATEGORIES.forEach((cat) => {
-    const chip = document.createElement('div');
+  const recent = Object.values(db.years || {}).flatMap(year =>
+    Object.values(year.months || {}).flatMap(month => [...(month.fixed || []), ...(month.variable || [])])
+  ).sort((a, b) => Number(b.id) - Number(a.id));
+  const names = [...new Set(recent.map(item => String(item.cat || '').trim().toUpperCase()).filter(Boolean))].slice(0, 5);
+  const categories = [
+    ...names.map(name => ({ name, icon: 'fa-history' })),
+    ...DEFAULT_CATEGORIES.filter(category => !names.includes(category.name)),
+  ];
+  categories.forEach((cat) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
     chip.className = 'chip';
     if (currentValue === cat.name) chip.classList.add('active');
-    chip.innerHTML = `<i class="fas ${cat.icon}"></i> ${cat.name}`;
+    chip.innerHTML = `<i class="fas ${cat.icon}" aria-hidden="true"></i> ${escapeHTML(cat.name)}`;
     chip.onclick = () => {
       input.value = cat.name;
       document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
