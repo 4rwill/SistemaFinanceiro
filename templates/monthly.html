@@ -67,10 +67,19 @@
             <th>Ações</th>
           </tr>
         </thead>
-        <tbody id="tbody-fixed"></tbody>
+         <tbody id="tbody-fixed"></tbody>
       </table>
     </div>
+    <div id="empty-fixed" class="view-state view-state-inline" hidden>
+      <div data-empty>
+        <p>Nenhuma despesa fixa neste mês.</p>
+        <button type="button" class="btn-cancel" onclick="openTransactionModal('fixed')">Adicionar despesa fixa</button>
+      </div>
+      <div data-filtered hidden>
+        <p>Nenhum lançamento para a categoria selecionada.</p>
+        <button type="button" class="btn-cancel" onclick="applyFilterFixed('all')">Limpar filtro</button>
   </div>
+    </div>
 </div>
 
 <div class="section-panel">
@@ -117,10 +126,19 @@
             <th>Ações</th>
           </tr>
         </thead>
-        <tbody id="tbody-variable"></tbody>
+         <tbody id="tbody-variable"></tbody>
       </table>
     </div>
+    <div id="empty-variable" class="view-state view-state-inline" hidden>
+      <div data-empty>
+        <p>Nenhum gasto variável neste mês.</p>
+        <button type="button" class="btn-cancel" onclick="openTransactionModal('variable')">Adicionar gasto</button>
+      </div>
+      <div data-filtered hidden>
+        <p>Nenhum lançamento para a categoria selecionada.</p>
+        <button type="button" class="btn-cancel" onclick="applyFilter('all')">Limpar filtro</button>
   </div>
+    </div>
 </div>
 
 <div class="section-panel">
@@ -149,8 +167,17 @@
             <th>Ações</th>
           </tr>
         </thead>
-        <tbody id="tbody-income"></tbody>
+         <tbody id="tbody-income"></tbody>
       </table>
+    </div>
+    <div id="empty-income" class="view-state view-state-inline" hidden>
+      <div data-empty>
+        <p>Nenhuma entrada neste mês.</p>
+        <button type="button" class="btn-cancel" onclick="openTransactionModal('income')">Adicionar entrada</button>
+      </div>
+      <div data-filtered hidden>
+        <p>Nenhum lançamento para a categoria selecionada.</p>
+      </div>
     </div>
   </div>
 </div>

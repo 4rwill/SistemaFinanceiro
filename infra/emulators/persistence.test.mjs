@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 // Exercita o modelo e os handlers reais, com gravações controladas e dados fictícios.
 let observer, writeError = null, deferredWrite = null, writes = [], cloudData = null;
+let fromCache = false;
 const notifications = [], messages = [], loggedErrors = [];
 const originalError = console.error;
 console.error = (...args) => loggedErrors.push(args);
@@ -54,7 +55,11 @@ globalThis.window = {
   SIP_FIREBASE: {
     db: {}, auth: {}, provider: {},
     doc: (_db, collection, uid) => ({ collection, uid }),
-    getDoc: async () => ({ exists: () => cloudData !== null, data: () => structuredClone(cloudData) }),
+    getDoc: async () => ({
+      exists: () => cloudData !== null,
+      data: () => structuredClone(cloudData),
+      metadata: { fromCache },
+    }),
     setDoc: async (ref, data) => {
       writes.push({ ref, data: structuredClone(data) });
       if (deferredWrite) return deferredWrite;
@@ -253,6 +258,11 @@ assert(!messages.at(-1).includes('sucesso'));
 
 // Inicialização: falha ao criar/migrar documento propaga ao controle de acesso.
 cloudData = null;
+fromCache = true;
+const writesBeforeCacheMiss = writes.length;
+await assert.rejects(model.loadDataCloud(), /confirmar os dados da conta/);
+assert.equal(writes.length, writesBeforeCacheMiss);
+fromCache = false;
 await assert.rejects(model.loadDataCloud(), /Falha simulada/);
 cloudData = { months: Object.fromEntries(model.MONTHS.map(m => [m, { fixed: [], variable: [], income: [] }])) };
 await assert.rejects(model.loadDataCloud(), /Falha simulada/);

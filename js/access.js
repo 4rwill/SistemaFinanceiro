@@ -173,6 +173,16 @@ function waiting(status, error = false) {
     ${status!=='blocked'&&!error?button('activate-access','Tenho um código de ativação',true):''}${button('retry','Verificar novamente')}${role?button('admin','Administrar acessos',true):''}${button('account','Minha conta')}${button('exit','Entrar com outra conta')}${F.realLocal?'':button('preview','Ver demonstração')}`);
   bind('activate-access',activationScreen); bind('retry',()=>location.reload()); bind('exit',logout); bind('account',account); bind('admin',admin); bind('preview',demo);
 }
+function dataLoadFailure() {
+  guard();
+  clearTools();
+  show('Não foi possível carregar seus dados',
+    `<p role="alert">Confira a conexão e tente novamente para abrir sua conta.</p>
+    ${button('retry-data', 'Tentar novamente', true)}${button('exit', 'Entrar com outra conta')}`);
+  bind('retry-data', () => location.reload());
+  bind('exit', logout);
+  document.getElementById('retry-data')?.focus();
+}
 function activationScreen() {
   mode='activation';
   show('Ative seu acesso', `<p>Informe o código recebido do vendedor. Ele será vinculado à conta <strong>${esc(user?.email)}</strong>.</p>
@@ -318,8 +328,8 @@ export function initializeAccess(options) {
         if(loaded||opening)return;
         opening=true;setSessionAccess(true);
         try{await callbacks.openApp(user);if(token!==session||!opening)return;loaded=true;mode='app';root.hidden=true;document.body.dataset.access='app';tools();}
-        catch(e){console.error(e);loaded=false;waiting(null,true);}
-        finally{opening=false;}
+        catch(e){if(token===session && opening){console.error(e);loaded=false;dataLoadFailure();}}
+        finally{if(token===session)opening=false;}
       },e=>{console.error(e);loaded=false;waiting(null,true);});
     } catch(e){console.error(e);if(token===session)waiting(null,true);}
   });

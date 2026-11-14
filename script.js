@@ -88,6 +88,10 @@ async function startApplication() {
     } catch (error) {
         console.error(error);
         document.getElementById('startup-message').textContent = 'Falha ao iniciar. Confira a conexão e recarregue.';
+        const retry = document.getElementById('startup-retry');
+        retry.hidden = false;
+        retry.onclick = () => location.reload();
+        retry.focus();
     }
 }
 if (document.readyState === 'complete') startApplication();

@@ -749,6 +749,20 @@ select option {
 
 .field-error:empty { display: none; }
 
+.view-state {
+    grid-column: 1 / -1;
+    margin-block-end: 16px;
+    padding: clamp(16px, 4vw, 24px);
+    border: 1px dashed var(--action-border);
+    border-radius: 12px;
+    background: var(--bg-card);
+}
+.view-state[hidden], .view-state [hidden], .table-container[hidden] { display: none; }
+.view-state h3 { margin: 0 0 6px; font-size: 1rem; }
+.view-state p { margin: 0 0 12px; color: var(--text-muted); line-height: 1.5; }
+.view-state .btn-cancel { min-height: 44px; }
+.view-state-inline { margin: 12px 0; padding: 14px; }
+
 .delete-description { font-weight: 600; margin: 20px 0 10px; overflow-wrap: anywhere; }
 #delete-period, #delete-warning { color: var(--text-muted); line-height: 1.5; margin: 10px 0; }
 #delete-modal-overlay button, .delete-undo button { min-height: 44px; }

@@ -4,6 +4,15 @@ import { paginate, PAGE_SIZE } from './pagination.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
+  const empty = document.getElementById(`empty-${type}`);
+  if (empty) {
+    const filter = type === 'fixed' ? viewState.filterFixed : type === 'variable' ? viewState.filter : 'all';
+    const filtered = getMonths()[month][type].length > 0 && Boolean(filter && filter !== 'all');
+    empty.hidden = items.length > 0;
+    empty.querySelector('[data-empty]').hidden = filtered;
+    empty.querySelector('[data-filtered]').hidden = !filtered;
+    tbody.closest('.table-container').hidden = !items.length;
+  }
   const key=JSON.stringify([selectedYear,month,type,viewState.filter||'all',viewState.filterFixed||'all',viewState.sortCol,viewState.sortAsc]);
   let state=transactionPages.get(type);
   if(!state||state.key!==key)state={key,page:1};
@@ -41,15 +50,26 @@ const sectionCharts = { fixed: null, variable: null };
 
 // Cache simples de templates já carregados
 const loadedTemplates = new Set();
+const pendingTemplates = new Map();
 
-export async function loadTemplate(containerId, templatePath) {
+export function loadTemplate(containerId, templatePath) {
+  if (pendingTemplates.has(containerId)) return pendingTemplates.get(containerId);
+  const request = fetchTemplate(containerId, templatePath)
+    .finally(() => pendingTemplates.delete(containerId));
+  pendingTemplates.set(containerId, request);
+  return request;
+}
+
+async function fetchTemplate(containerId, templatePath) {
   const container = document.getElementById(containerId);
   if (!container) throw new Error(`Container não encontrado: ${containerId}`);
 
   const res = await fetch(templatePath, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Falha ao carregar template: ${templatePath}`);
 
-  container.innerHTML = await res.text();
+  const html = await res.text();
+  if (!html.trim()) throw new Error(`Template vazio: ${templatePath}`);
+  container.innerHTML = html;
   loadedTemplates.add(containerId);
 }
 
@@ -252,7 +272,20 @@ export async function ensureInitialTemplatesLoaded() {
 }
 
 export function renderDashboard() {
-  const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
+  const month = document.getElementById('month-select').value;
+  const monthIndex = MONTHS.indexOf(month);
+  const empty = document.getElementById('dashboard-empty');
+  if (empty) {
+    const entries = db.years?.[selectedYear]?.months?.[month];
+    empty.hidden = hasTransactions(entries);
+    if (!empty.hidden) {
+      const hasHistory = Object.values(db.years || {}).some(year =>
+        Object.values(year.months || {}).some(hasTransactions)
+      );
+      document.getElementById('dashboard-empty-title').textContent = hasHistory
+        ? 'Nenhum lançamento neste mês' : 'Cadastre seu primeiro lançamento';
+    }
+  }
   const summary = monthlySummary(db, selectedYear, monthIndex);
   const annual = annualSummary(db, selectedYear);
   const monthLabel = monthIndex === 2 ? 'Março' : MONTHS[monthIndex].replace(/^./, c => c.toUpperCase());
@@ -377,6 +410,10 @@ export function renderMonthly({ viewState, updateCalculations } = {}) {
   renderSectionChart('variable');
 }
 
+function hasTransactions(month) {
+  return Boolean(month?.fixed?.length || month?.variable?.length || month?.income?.length);
+}
+
 function updateCategoryDropdown(month, viewState = {}) {
   const months = getMonths();
   const listVar = months[month].variable;
@@ -391,7 +428,8 @@ function updateCategoryDropdown(month, viewState = {}) {
 
   const selectVar = document.getElementById('filter-category');
   if (selectVar) {
-    const currentSelection = viewState.filter;
+    const currentSelection = viewState.filter || 'all';
+    catsVar.add(currentSelection);
     selectVar.innerHTML = '';
     catsVar.forEach((c) => {
       const opt = document.createElement('option');
@@ -399,7 +437,7 @@ function updateCategoryDropdown(month, viewState = {}) {
       opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
       selectVar.appendChild(opt);
     });
-    selectVar.value = catsVar.has(currentSelection) ? currentSelection : 'all';
+    selectVar.value = currentSelection;
   }
 
   const listFixed = months[month].fixed;
@@ -412,6 +450,7 @@ function updateCategoryDropdown(month, viewState = {}) {
   const selectFixed = document.getElementById('filter-category-fixed');
   if (selectFixed) {
     const currentFixedSelection = viewState.filterFixed || 'all';
+    catsFixed.add(currentFixedSelection);
     selectFixed.innerHTML = '';
     catsFixed.forEach((c) => {
       const opt = document.createElement('option');
@@ -419,7 +458,7 @@ function updateCategoryDropdown(month, viewState = {}) {
       opt.innerText = c === 'all' ? 'Todas as Categorias' : c;
       selectFixed.appendChild(opt);
     });
-    selectFixed.value = catsFixed.has(currentFixedSelection) ? currentFixedSelection : 'all';
+    selectFixed.value = currentFixedSelection;
   }
 }
 
@@ -471,7 +510,7 @@ export function renderTableRows(month, type, viewState = {}) {
 
     let displayList = originalList.map((item, index) => ({ ...item, originalIndex: index }));
 
-    if (viewState.filter !== 'all') {
+    if (viewState.filter && viewState.filter !== 'all') {
       displayList = displayList.filter(
         (item) => (item.cat || '').toUpperCase().trim() === viewState.filter,
       );
@@ -604,7 +643,7 @@ export function renderGoals() {
   const container = document.getElementById('goals-container');
   container.innerHTML = '';
   if (db.goals.length === 0) {
-    container.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 40px; opacity: 0.5;"><i class="fas fa-mountain" style="font-size: 3rem;"></i><p>Sem metas.</p></div>`;
+    container.innerHTML = `<div class="view-state"><h3>Nenhuma meta cadastrada</h3><p>Crie uma meta para acompanhar quanto falta para atingir seu objetivo.</p><button type="button" class="btn-cancel" onclick="openGoalModal()">Criar meta</button></div>`;
     return;
   }
   db.goals.forEach((g) => {
@@ -691,7 +730,7 @@ export function renderCards() {
   const currentIdx = MONTHS.indexOf(currentMonthName);
   if (!db.cards || db.cards.length === 0) {
     container.innerHTML =
-      '<p style="color:var(--text-muted); grid-column:1/-1; text-align:center; padding: 20px;">Nenhum cartão cadastrado.</p>';
+      '<div class="view-state"><h3>Nenhum cartão cadastrado</h3><p>Adicione um cartão para registrar compras no crédito e acompanhar a fatura.</p><button type="button" class="btn-cancel" onclick="openCardModal()">Adicionar cartão</button></div>';
     return;
   }
 

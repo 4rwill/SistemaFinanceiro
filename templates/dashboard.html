@@ -5,6 +5,11 @@
     <button type="button" class="btn-cancel" onclick="switchView('monthly')">Ver lançamentos <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
   </div>
 </section>
+<section id="dashboard-empty" class="view-state" hidden>
+  <h3 id="dashboard-empty-title">Cadastre seu primeiro lançamento</h3>
+  <p>Adicione uma entrada ou despesa para acompanhar o período no panorama.</p>
+  <button type="button" class="btn-cancel" onclick="openTransactionModal('variable')">Adicionar lançamento</button>
+</section>
 <div class="kpi-grid dashboard-kpis">
   <div class="card accent">
     <div class="kpi-label">Saldo em caixa</div><div class="kpi-val" id="kpi-total-balance">R$ 0,00</div>
