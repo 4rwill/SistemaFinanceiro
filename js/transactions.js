@@ -12,6 +12,7 @@ import {
 let currentTransId = null;
 let currentTransType = null;
 let originalDesc = null;
+let typeTransition;
 
 function fitTransactionModal() {
     const viewport = window.visualViewport;
@@ -26,13 +27,23 @@ window.visualViewport?.addEventListener('scroll', fitTransactionModal);
 
 export function openTransactionModal(type, id = null) {
     if (isTransactionSaving()) return;
+    const modal = document.getElementById('trans-modal-overlay');
+    typeTransition?.cancel();
+    configureTransactionForm(type, id);
+    modal.classList.add('open');
+    fitTransactionModal();
+    document.getElementById('trans-desc').focus();
+}
+
+function configureTransactionForm(type, id, preserveText = false) {
     resetTransactionFeedback();
     const m = document.getElementById('month-select').value;
-    const modal = document.getElementById('trans-modal-overlay');
 
     document.getElementById('trans-id').value = '';
-    document.getElementById('trans-desc').value = '';
-    document.getElementById('trans-val').value = '';
+    if (!preserveText) {
+        document.getElementById('trans-desc').value = '';
+        document.getElementById('trans-val').value = '';
+    }
     document.getElementById('trans-cat').value = '';
     document.getElementById('trans-paid').checked = false;
 
@@ -155,9 +166,6 @@ export function openTransactionModal(type, id = null) {
             }
         }
     }
-    modal.classList.add('open');
-    fitTransactionModal();
-    document.getElementById('trans-desc').focus();
 }
 
 export function toggleMethodStyle(radio) {
@@ -169,6 +177,7 @@ export function toggleMethodStyle(radio) {
 
 export function closeTransactionModal() {
     if (isTransactionSaving()) return;
+    typeTransition?.cancel();
     document.getElementById('trans-modal-overlay').classList.remove('open');
 }
 
@@ -179,12 +188,28 @@ export function toggleAllMonths() {
 }
 
 export function changeTransactionType(type) {
-    if (isTransactionSaving() || currentTransId !== null) return;
-    const description = document.getElementById('trans-desc').value;
-    const value = document.getElementById('trans-val').value;
-    openTransactionModal(type);
-    document.getElementById('trans-desc').value = description;
-    document.getElementById('trans-val').value = value;
+    if (isTransactionSaving() || currentTransId !== null || type === currentTransType) return;
+    const form = document.getElementById('trans-fields').closest('form');
+    const startHeight = form.getBoundingClientRect().height;
+    typeTransition?.cancel();
+    configureTransactionForm(type, null, true);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !form.animate) return;
+
+    const endHeight = form.getBoundingClientRect().height;
+    if (Math.abs(endHeight - startHeight) > 1) {
+        typeTransition = form.animate(
+            [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+            { duration: 200, easing: 'ease-out' },
+        );
+    }
+    const fields = form.querySelectorAll('#field-date, #field-method, #field-cat, #field-paid, #field-months');
+    for (const field of fields) {
+        if (field.style.display === 'none') continue;
+        field.animate(
+            [{ opacity: 0.45, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }],
+            { duration: 160, easing: 'ease-out' },
+        );
+    }
 }
 
 export async function saveTransactionForm(addAnother = false) {
