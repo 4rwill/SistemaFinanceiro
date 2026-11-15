@@ -21,8 +21,9 @@ import {
 } from './js/model.js';
 import { resetSystem } from './js/save-controller.js';
 import { startOnboarding, setOnboardingVisible } from './js/onboarding.js';
-import { changeTransactionType } from './js/transactions.js';
+import { changeTransactionType, toggleTransactionCategory } from './js/transactions.js';
 window.changeTransactionType = changeTransactionType;
+window.toggleTransactionCategory = toggleTransactionCategory;
 
 import {
     setupUI,

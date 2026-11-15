@@ -13,6 +13,9 @@ let currentTransId = null;
 let currentTransType = null;
 let originalDesc = null;
 let typeTransition;
+let transactionTrigger;
+
+const isMobileTransaction = () => window.matchMedia?.('(max-width: 768px)')?.matches;
 
 function fitTransactionModal() {
     const viewport = window.visualViewport;
@@ -20,6 +23,16 @@ function fitTransactionModal() {
     if (!viewport || !modal?.classList.contains('open')) return;
     modal.style.setProperty('--transaction-viewport-top', `${viewport.offsetTop}px`);
     modal.style.setProperty('--transaction-viewport-height', `${viewport.height}px`);
+    const keyboardOpen = isMobileTransaction() && viewport.scale === 1 &&
+        document.documentElement.clientHeight - viewport.height > 120;
+    modal.classList.toggle('keyboard-open', Boolean(keyboardOpen));
+    const fields = document.getElementById('trans-fields');
+    const active = document.activeElement;
+    if (!keyboardOpen || !fields.contains(active) || !active.matches('input:not([type="hidden"]), select')) return;
+    const { top, bottom } = active.getBoundingClientRect();
+    const bounds = fields.getBoundingClientRect();
+    if (bottom > bounds.bottom - 12) fields.scrollTop += bottom - bounds.bottom + 12;
+    else if (top < bounds.top + 12) fields.scrollTop += top - bounds.top - 12;
 }
 
 window.visualViewport?.addEventListener('resize', fitTransactionModal);
@@ -28,11 +41,18 @@ window.visualViewport?.addEventListener('scroll', fitTransactionModal);
 export function openTransactionModal(type, id = null) {
     if (isTransactionSaving()) return;
     const modal = document.getElementById('trans-modal-overlay');
+    if (!modal.classList.contains('open')) transactionTrigger = document.activeElement;
     typeTransition?.cancel();
     configureTransactionForm(type, id);
     modal.classList.add('open');
     fitTransactionModal();
-    document.getElementById('trans-desc').focus();
+    document.getElementById(isMobileTransaction() ? 'trans-modal-title' : 'trans-desc').focus({ preventScroll: true });
+    document.getElementById('trans-fields').scrollTop = 0;
+}
+
+export function toggleTransactionCategory() {
+    const button = document.getElementById('trans-category-toggle');
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
 }
 
 function configureTransactionForm(type, id, preserveText = false) {
@@ -45,6 +65,7 @@ function configureTransactionForm(type, id, preserveText = false) {
         document.getElementById('trans-val').value = '';
     }
     document.getElementById('trans-cat').value = '';
+    document.getElementById('trans-category-toggle').setAttribute('aria-expanded', String(id !== null));
     document.getElementById('trans-paid').checked = false;
     const dueDayInput = document.getElementById('trans-due-day');
     dueDayInput.value = '';
@@ -143,7 +164,8 @@ function configureTransactionForm(type, id, preserveText = false) {
     }
 
     const titles = { fixed: 'Nova Despesa Fixa', variable: 'Novo Gasto Variável', income: 'Nova Entrada' };
-    document.getElementById('trans-modal-title').innerText = id ? 'Editar Transação' : titles[type];
+    document.getElementById('trans-modal-title').innerText = id ? 'Editar lançamento' :
+        isMobileTransaction() ? 'Novo lançamento' : titles[type];
 
     const placeholders = { fixed: 'Ex: Conta de Luz', variable: 'Ex: Supermercado', income: 'Ex: Salário' };
     document.getElementById('trans-desc').placeholder = placeholders[type];
@@ -186,6 +208,8 @@ export function closeTransactionModal() {
     if (isTransactionSaving()) return;
     typeTransition?.cancel();
     document.getElementById('trans-modal-overlay').classList.remove('open');
+    transactionTrigger?.focus({ preventScroll: true });
+    transactionTrigger = null;
 }
 
 export function toggleAllMonths() {
