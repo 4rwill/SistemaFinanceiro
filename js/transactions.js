@@ -421,3 +421,10 @@ export async function toggleStatus(month, idx) {
     if (!result) return;
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
 }
+
+export async function markFixedPaid(year, month, id) {
+    const item = db.years?.[year]?.months?.[MONTHS[month]]?.fixed?.find(row => row.id === id);
+    if (!item || item.paid) return;
+    const result = await saveChanges(() => { item.paid = true; });
+    if (result) window.refreshActiveViews?.();
+}

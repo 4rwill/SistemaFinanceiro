@@ -46,8 +46,15 @@ export function beginDemo() {
   const month = MONTHS[today.getMonth()];
   const date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
   months[month].income = [{ id: 101, desc: 'Salário demonstrativo', val: 6500 }];
-  months[month].fixed = [{ id: 102, desc: 'Moradia', val: 1600, cat: 'MORADIA', paid: true, dueDay: 10 }];
-  months[month].variable = [{ id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date }];
+  months[month].fixed = [
+    { id: 102, desc: 'Moradia', val: 1600, cat: 'MORADIA', paid: true, dueDay: 10 },
+    { id: 105, desc: 'Internet', val: 89.90, cat: 'CONTAS', paid: false, dueDay: today.getDate() },
+    { id: 106, desc: 'Assinatura', val: 35, cat: 'SERVIÇOS', paid: false },
+  ];
+  months[month].variable = [
+    { id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date },
+    { id: 107, desc: 'Compra no cartão', val: 145.80, cat: 'COMPRAS', method: 'demo-card', date },
+  ];
   db.cards = [{ id: 'demo-card', name: 'Cartão demonstração', limit: 5000, closing: '20', dueDay: 27, color: '#4338ca' }];
   db.goals = [{ id: 104, name: 'Reserva de emergência', target: 15000, current: 4200, date: `${new Date().getFullYear()+1}-12-01`, icon: 'fa-shield-alt' }];
 }

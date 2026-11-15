@@ -1,9 +1,9 @@
 // cards-controller.js — Lógica de Cartões de Crédito e Faturas
 
-import { db, selectedYear, MONTHS } from './model.js';
+import { db, selectedYear, MONTHS, ensureYearExists } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
-import { cardInvoice } from './finance.js';
+import { cardInvoiceBalance } from './finance.js';
 import { isCalendarDay } from './due-dates.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
@@ -115,34 +115,30 @@ export async function deleteCard(id) {
     }
 }
 
-export async function payInvoice(cardId, amount) {
-    const card = db.cards.find(item => item.id === cardId);
+export function payInvoice(cardId) {
     const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
-    if (!card || monthIndex < 0) return;
-    amount = cardInvoice(db, card, selectedYear, monthIndex).total;
+    return payInvoiceForPeriod(cardId, selectedYear, monthIndex);
+}
+
+export async function payInvoiceForPeriod(cardId, year, monthIndex) {
+    const card = db.cards.find(item => item.id === cardId);
+    if (!card || !MONTHS[monthIndex]) return;
+    const amount = cardInvoiceBalance(db, card, year, monthIndex).total;
     if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
     if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
-        const cardObj = db.cards.find(c => c.id === cardId);
-        const cardName = cardObj ? cardObj.name : 'Cartão';
-        
-        const dateObj = new Date();
-        const strDate = `${selectedYear}-${String(monthIndex + 1).padStart(2, '0')}-01`;
-
-        // O lançamento pertence ao período da fatura; não usa uma data de outro mês.
-        const activeMonthIndex = MONTHS.findIndex(
-            m => document.getElementById('month-select').value === m
-        );
-        const activeMonth = activeMonthIndex > -1 ? MONTHS[activeMonthIndex] : MONTHS[dateObj.getMonth()];
-
-        const result = await saveChanges(() => db.years[selectedYear].months[activeMonth].variable.push({
-            id: Date.now(),
-            desc: `Pagamento Fatura ${cardName}`,
-            val: amount,
-            date: strDate,
-            cat: 'Cartão de Crédito',
-            method: 'debit',
-            invoicePayment: { cardId, year: selectedYear, month: monthIndex },
-        }));
+        const date = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+        // Preserva o lançamento no período da fatura, inclusive na virada de ano.
+        const result = await saveChanges(() => {
+            ensureYearExists(year);
+            db.years[year].months[MONTHS[monthIndex]].variable.push({
+                id: Date.now() + Math.random(),
+                desc: `Pagamento Fatura ${card.name}`,
+                val: amount, date,
+                cat: 'Cartão de Crédito',
+                method: 'debit',
+                invoicePayment: { cardId, year, month: monthIndex },
+            });
+        });
         if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     }
