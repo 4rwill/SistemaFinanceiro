@@ -1138,21 +1138,6 @@ select option {
     overflow: hidden;
 }
 
-.btn-pay-invoice {
-    background: rgba(255, 255, 255, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    color: #fff;
-    padding: 5px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 0.8rem;
-}
-
-.btn-pay-invoice:hover {
-    background: #fff;
-    color: #000;
-}
-
 .method-selector {
     display: flex;
     gap: 10px;
@@ -2333,7 +2318,7 @@ button.drawer-item { color: var(--text-main); }
 .section-chart-area.privacy-chart-hidden { height: auto; }
 .section-chart-area [hidden], #dashboard-chart-content[hidden], #catChart[hidden] { display: none !important; }
 .privacy-edit-note { margin: 0 0 10px; color: var(--text-muted); font-size: .8rem; }
-.btn-pay-invoice, .payment-agenda summary, .pagination-navigation button { min-height: 44px; }
+.payment-agenda summary, .pagination-navigation button { min-height: 44px; }
 .payment-agenda summary { align-content: center; cursor: pointer; }
 .method-opt { position: relative; }
 .method-opt input { display: block; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -2360,8 +2345,14 @@ button.status-badge { min-height: 44px; border: 0; font-family: inherit; cursor:
 }
 
 .card-invoice-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.card-invoice-actions .btn-cancel { flex: 0 1 auto; border-color: #ffffff50; }
-.btn-pay-invoice:disabled { opacity: .55; cursor: default; }
+.card-invoice-actions > button { flex: 0 1 auto; padding: 8px 10px; font-size: .875rem; }
+.card-invoice-actions .btn-cancel { border-color: #ffffff50; }
+.card-invoice-actions .btn-pay-invoice {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.card-invoice-actions .btn-pay-invoice:disabled {
+    background: #ffffff0b; border-color: #ffffff38; color: #d3dbe7; opacity: 1; cursor: default;
+}
 
 #invoice-details { max-width: 920px; margin-inline: auto; }
 .invoice-header { display: grid; gap: 12px; margin-bottom: 16px; }

@@ -856,8 +856,10 @@ export function renderCards() {
                 </div>`}
             </div>
             <div class="card-invoice-actions">
-                <button type="button" class="btn-pay-invoice" ${invoiceTotal > 0 ? '' : 'disabled'}>Pagar fatura</button>
                 <button type="button" class="btn-cancel" data-invoice-card>Ver fatura</button>
+                <button type="button" class="btn-save btn-pay-invoice" ${invoiceTotal > 0 ? '' : 'disabled'}>
+                    <i class="fas fa-wallet" aria-hidden="true"></i> Pagar fatura
+                </button>
             </div>
         `;
     cardEl.querySelector('.btn-pay-invoice').onclick = () => window.payInvoice(card.id);
