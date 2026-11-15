@@ -58,7 +58,7 @@ import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCar
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
 import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus, markFixedPaid } from './js/transactions.js';
 import { 
-    viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange,
+    viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange, changeInvoicePeriod,
     exportData, triggerImport, handleImport, applyFilter, applyFilterFixed, applySort,
     refreshActiveViews, updateCalculations, toggleMobileMenu, closeMobileMenu,
     toggleSectionBody, toggleSectionChart, toggleDataset
@@ -128,6 +128,7 @@ window.toggleFirstSteps = visible => {
     document.getElementById(visible ? 'first-steps-title' : 'first-steps-reopen')?.focus();
 };
 window.handleMonthChange = handleMonthChange;
+window.changeInvoicePeriod = changeInvoicePeriod;
 window.handleYearChange = handleYearChange;
 window.populateYearSelector = populateYearSelector;
 

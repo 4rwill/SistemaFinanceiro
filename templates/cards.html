@@ -1,12 +1,27 @@
-<div class="panel-header" style="margin-bottom: 20px; border-bottom: none;">
-  <div>
-    <h2 style="margin-bottom: 5px;">Meus Cartões</h2>
-    <p style="color: var(--text-muted); font-size: 0.9rem;">Gerencie limites e faturas</p>
+<div id="cards-overview">
+  <div class="panel-header" style="margin-bottom: 20px; border-bottom: none;">
+    <div>
+      <h2 style="margin-bottom: 5px;">Meus Cartões</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem;">Gerencie limites e faturas</p>
+    </div>
+    <button type="button" class="btn-main-add" aria-label="Adicionar cartão" onclick="openCardModal()">
+      <i class="fas fa-plus-circle" aria-hidden="true"></i>
+    </button>
   </div>
-  <button class="btn-main-add" onclick="openCardModal()">
-    <i class="fas fa-plus-circle"></i>
-  </button>
+  <div id="cards-container" class="cards-grid"></div>
 </div>
 
-<div id="cards-container" class="cards-grid"></div>
+<section id="invoice-details" aria-labelledby="invoice-title" hidden>
+  <div class="invoice-header">
+    <button type="button" class="btn-cancel" id="invoice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Meus cartões</button>
+    <h2 id="invoice-title" tabindex="-1"></h2>
+    <div class="invoice-period">
+      <button type="button" class="btn-cancel" onclick="changeInvoicePeriod(-1)" aria-label="Fatura anterior"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+      <h3 id="invoice-period-label" aria-live="polite"></h3>
+      <button type="button" class="btn-cancel" onclick="changeInvoicePeriod(1)" aria-label="Próxima fatura"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+    </div>
+    <p id="invoice-cycle"></p>
+  </div>
+  <div id="invoice-content"></div>
+</section>
 

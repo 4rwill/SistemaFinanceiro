@@ -5,6 +5,7 @@ import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
 import { formatBRL, formatPercent, isPrivacyMode, togglePrivacyPreference } from './privacy.js';
+import { openInvoiceDetails, renderInvoiceDetails, resetInvoiceDetails } from './invoice-view.js';
 
 export { formatBRL, formatPercent, isPrivacyMode } from './privacy.js';
 
@@ -62,6 +63,7 @@ function destroySectionChart(type) {
 }
 
 export function clearFinancialViews() {
+  resetInvoiceDetails();
   for (const name of ['mainChartInst', 'catChartInst']) {
     window[name]?.destroy();
     window[name] = null;
@@ -805,6 +807,7 @@ export function renderCategoryChips(currentValue = null) {
 export function renderCards() {
   const container = document.getElementById('cards-container');
   container.innerHTML = '';
+  if (renderInvoiceDetails()) return;
 
   const currentMonthName = document.getElementById('month-select').value;
   const currentIdx = MONTHS.indexOf(currentMonthName);
@@ -852,10 +855,16 @@ export function renderCards() {
                     <div class="progress-fill" style="width:${pct}%; background:${progressColor}; box-shadow: 0 0 10px rgba(255,255,255,0.5);"></div>
                 </div>`}
             </div>
-            <div style="margin-top:15px; text-align:right;">
-                <button onclick="payInvoice('${card.id}')" class="btn-pay-invoice">Pagar Fatura</button>
+            <div class="card-invoice-actions">
+                <button type="button" class="btn-pay-invoice" ${invoiceTotal > 0 ? '' : 'disabled'}>Pagar fatura</button>
+                <button type="button" class="btn-cancel" data-invoice-card>Ver fatura</button>
             </div>
         `;
+    cardEl.querySelector('.btn-pay-invoice').onclick = () => window.payInvoice(card.id);
+    const detailButton = cardEl.querySelector('[data-invoice-card]');
+    detailButton.dataset.invoiceCard = card.id;
+    detailButton.setAttribute('aria-label', `Ver fatura de ${card.name}`);
+    detailButton.onclick = () => openInvoiceDetails(card.id);
     container.appendChild(cardEl);
   });
 }

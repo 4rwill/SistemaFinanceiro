@@ -28,6 +28,13 @@ Para os registros antigos, só se reconhece pagamento quando é saída de caixa,
 
 O novo campo opcional é preservado pelo backup JSON e pelo `setDb()`. Dados antigos continuam legíveis. As regras atuais de `users` autorizam o documento por proprietário/licença, sem lista de campos financeiros; não exigem alteração para esse metadado.
 
+### Detalhe da fatura
+
+- A tela de cartões usa o mesmo ciclo e o mesmo saldo pendente da agenda e da quitação. A seção da próxima fatura mostra as compras do mês selecionado após o fechamento e as já registradas no mês seguinte até seu fechamento. Cada compra entra em um único ciclo.
+- A dívida total e o limite disponível mostram a posição acumulada até o fim do mês selecionado. Um pagamento com vínculo explícito abate a fatura indicada mesmo se registrado em outro mês. Para a posição acumulada, vale o mês em que a saída de caixa foi lançada.
+- Datas ausentes, inválidas ou incompatíveis com o mês de registro ficam em **Compras sem ciclo** e seguem na dívida. Pagamentos reconhecíveis como pagamentos de fatura, mas sem vínculo confiável, permanecem como saídas de caixa e aparecem em **Pagamentos sem associação** no mês em que foram lançados. Metadados com mês/ano inválido também ficam sem associação.
+- Quando a compra já tem `installment: { number, total }` com número e quantidade válidos, o detalhe exibe **parcela N de M**. O cadastro e a distribuição das parcelas pertencem à #49.
+
 ## Exemplo conferido
 
 Com R$ 500 anteriores, receita de R$ 1.000, fixa paga de R$ 200, fixa pendente de R$ 50 e débito de R$ 40: saldo calculado R$ 1.260. Com R$ 180 em compras de cartão, o previsto é R$ 1.030. Ao pagar R$ 160 de fatura, o caixa passa a R$ 1.100 e o cartão fica com R$ 20 pendentes; o previsto permanece R$ 1.030, sem descontar a compra novamente.

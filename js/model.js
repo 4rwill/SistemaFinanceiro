@@ -3,6 +3,7 @@
 // --- CONFIGURAÇÃO E DADOS ---
 export const DB_KEY = 'SIP_FINANCE_V3';
 import { MONTHS, monthlySummary } from './finance.js';
+import { dueDateInMonth } from './due-dates.js';
 export { MONTHS };
 
 // --- FIREBASE SETUP (O NOVO MOTOR) ---
@@ -53,7 +54,12 @@ export function beginDemo() {
   ];
   months[month].variable = [
     { id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date },
-    { id: 107, desc: 'Compra no cartão', val: 145.80, cat: 'COMPRAS', method: 'demo-card', date },
+    { id: 107, desc: 'Compra no cartão', val: 145.80, cat: 'COMPRAS', method: 'demo-card',
+      date: dueDateInMonth(today.getFullYear(), today.getMonth(), Math.min(today.getDate(), 20)) },
+    { id: 108, desc: 'Livraria', val: 72.90, cat: 'EDUCAÇÃO', method: 'demo-card',
+      date: dueDateInMonth(today.getFullYear(), today.getMonth(), 23) },
+    { id: 109, desc: 'Pagamento parcial do cartão', val: 45.80, cat: 'Cartão de Crédito', method: 'debit',
+      date, invoicePayment: { cardId: 'demo-card', year: today.getFullYear(), month: today.getMonth() } },
   ];
   db.cards = [{ id: 'demo-card', name: 'Cartão demonstração', limit: 5000, closing: '20', dueDay: 27, color: '#4338ca' }];
   db.goals = [{ id: 104, name: 'Reserva de emergência', target: 15000, current: 4200, date: `${new Date().getFullYear()+1}-12-01`, icon: 'fa-shield-alt' }];
