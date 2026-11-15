@@ -1,5 +1,6 @@
 import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
 import { cardInvoiceDueDate, dueDateInMonth, formatDueDate } from './due-dates.js';
+import { paymentAgenda } from './payment-agenda.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
@@ -273,8 +274,62 @@ export async function ensureInitialTemplatesLoaded() {
   await ensureViewTemplateLoaded('dashboard');
 }
 
+function renderPaymentAgenda() {
+  const list = document.getElementById('payment-agenda-list');
+  if (!list?.querySelectorAll) return;
+  const { through, dated, undated } = paymentAgenda(db);
+  const items = [...dated, ...undated];
+  document.getElementById('payment-agenda-horizon').textContent =
+    `Atrasados e próximos 30 dias, até ${formatDueDate(through)}. A agenda usa a data de hoje.`;
+  document.getElementById('payment-agenda-empty').hidden = items.length > 0;
+
+  const hadFocus = list.contains(document.activeElement);
+  const row = (item, index) => {
+    const invoice = item.type === 'invoice';
+    const period = MONTHS[item.month].replace('marco', 'março');
+    const kind = invoice ? 'Fatura' : 'Despesa fixa';
+    const due = item.dueDate ? ` · ${formatDueDate(item.dueDate)}` : '';
+    const description = escapeHTML(item.description || kind);
+    const action = invoice ? 'Pagar fatura' : 'Marcar como paga';
+    return `<li class="agenda-item">
+      <div class="agenda-item-info">
+        <strong>${description}</strong>
+        <small>${kind} · ${period} de ${item.year}</small>
+        <span class="agenda-status${item.status === 'Vencido' ? ' agenda-overdue' : ''}">${item.status}${due}</span>
+      </div>
+      <div class="agenda-item-action">
+        <strong>${formatBRL(item.value)}</strong>
+        <button type="button" class="btn-cancel" data-agenda-index="${index}" aria-label="${action} · ${description}, ${period} de ${item.year}">${action}</button>
+      </div>
+    </li>`;
+  };
+
+  const showUndated = list.querySelector('details')?.open;
+  list.innerHTML = `${dated.length ? `<ul class="agenda-list">${dated.map(row).join('')}</ul>` : ''}
+    ${undated.length ? `<details ${showUndated ? 'open' : ''}>
+      <summary>Sem vencimento (${undated.length})</summary>
+      <p>Cadastre um vencimento na despesa ou no cartão para incluir estes pagamentos no calendário.</p>
+      <ul class="agenda-list">${undated.map((item, index) => row(item, dated.length + index)).join('')}</ul>
+    </details>` : ''}`;
+
+  list.querySelectorAll('[data-agenda-index]').forEach(button => {
+    const { type, year, month, id } = items[Number(button.dataset.agendaIndex)];
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        if (type === 'invoice') await window.payInvoiceForPeriod(id, year, month);
+        else await window.markFixedPaid(year, month, id);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  });
+  if (hadFocus) document.getElementById('payment-agenda-title').focus();
+}
+
 export function renderDashboard() {
   const guideVisible = renderOnboarding();
+  renderPaymentAgenda();
   const month = document.getElementById('month-select').value;
   const monthIndex = MONTHS.indexOf(month);
   const empty = document.getElementById('dashboard-empty');
@@ -781,7 +836,7 @@ export function renderCards() {
                 </div>
             </div>
             <div style="margin-top:15px; text-align:right;">
-                <button onclick="payInvoice('${card.id}', ${invoiceTotal})" class="btn-pay-invoice">Pagar Fatura</button>
+                <button onclick="payInvoice('${card.id}')" class="btn-pay-invoice">Pagar Fatura</button>
             </div>
         `;
     container.appendChild(cardEl);

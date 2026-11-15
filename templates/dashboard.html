@@ -54,6 +54,15 @@
     <div class="kpi-detail">Dívida dos cartões <strong id="kpi-credit-outstanding">R$ 0,00</strong></div>
   </div>
 </div>
+<section class="view-state payment-agenda" aria-labelledby="payment-agenda-title">
+  <h3 id="payment-agenda-title" tabindex="-1">Agenda de pagamentos</h3>
+  <p id="payment-agenda-horizon"></p>
+  <div id="payment-agenda-empty" hidden>
+    <p>Nenhum pagamento pendente neste horizonte.</p>
+    <button type="button" class="btn-cancel" onclick="openTransactionModal('fixed')">Adicionar despesa fixa</button>
+  </div>
+  <div id="payment-agenda-list"></div>
+</section>
 <section class="panel dashboard-annual" aria-labelledby="annual-chart-title">
   <div class="dashboard-chart-heading">
     <h3 id="annual-chart-title">Resumo do ano</h3>

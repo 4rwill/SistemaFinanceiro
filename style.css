@@ -848,6 +848,26 @@ select option {
 .view-state .btn-cancel { min-height: 44px; }
 .view-state-inline { margin: 12px 0; padding: 14px; }
 .transaction-due { display: block; margin-top: 4px; font-size: .75rem; }
+.agenda-list { list-style: none; padding: 0; margin: 0; }
+.agenda-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--action-border);
+}
+.agenda-item-info, .agenda-item-action { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.agenda-item-info { flex: 1 1 180px; overflow-wrap: anywhere; }
+.agenda-item-info small, .agenda-status { color: var(--text-muted); font-size: .8rem; }
+.agenda-item-action { align-items: flex-end; }
+.agenda-status.agenda-overdue { color: var(--danger); }
+.agenda-item .btn-cancel { font-size: .8rem; padding: 6px 10px; }
+.payment-agenda details summary { padding-block: 12px; cursor: pointer; }
+@media (max-width: 480px) {
+    .agenda-item-action { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+}
 .first-steps-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .first-steps-link {
     min-height: 44px;

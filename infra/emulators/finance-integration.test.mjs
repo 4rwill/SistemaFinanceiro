@@ -7,9 +7,9 @@ const el = id => {
 };
 globalThis.document = {
   querySelectorAll: () => [],
-  getElementById: id => ['mainChart', 'catChart'].includes(id) ? null : el(id),
+  getElementById: id => ['mainChart', 'catChart', 'delete-modal-overlay'].includes(id) ? null : el(id),
 };
-globalThis.localStorage = { getItem: () => 'false' };
+globalThis.localStorage = { getItem: () => 'false', setItem() {} };
 globalThis.alert = () => {};
 globalThis.confirm = () => true;
 globalThis.window = { refreshActiveViews() {}, SIP_FIREBASE: {
@@ -20,7 +20,8 @@ globalThis.window = { refreshActiveViews() {}, SIP_FIREBASE: {
 const model = await import('../../js/model.js');
 const view = await import('../../js/view.js');
 const navigation = await import('../../js/navigation.js');
-const { payInvoice } = await import('../../js/cards-controller.js');
+const { payInvoice, payInvoiceForPeriod } = await import('../../js/cards-controller.js');
+const { markFixedPaid } = await import('../../js/transactions.js');
 model.startAuthObserver(async () => {}); await observer({ uid: 'fictitious' }); model.setSessionAccess(true);
 model.setSelectedYear(2026);
 model.db.cards = [{ id: 'card', name: 'Teste', closing: 20, limit: 1000 }];
@@ -48,4 +49,33 @@ fail = true; const previousError = console.error; console.error = () => {};
 await payInvoice('card', 50); console.error = previousError;
 assert.equal(model.getMonths().fevereiro.variable.length, 1);
 assert.equal(writes, 1);
-console.log('PASS: painel/mensal coerentes, quitação recalculada, sem pagamento duplicado e rollback de fatura.');
+fail = false;
+model.getMonths().dezembro.variable = [{ val: 75, method: 'card', date: '2026-12-26' }];
+await payInvoiceForPeriod('card', 2027, 0);
+assert.equal(model.selectedYear, 2026);
+assert.equal(el('month-select').value, 'fevereiro');
+assert.deepEqual(model.db.years[2027].months.janeiro.variable[0].invoicePayment, { cardId: 'card', year: 2027, month: 0 });
+await payInvoiceForPeriod('card', 2027, 0);
+assert.equal(model.db.years[2027].months.janeiro.variable.length, 1);
+model.db.years[2027].months.janeiro.fixed = [{ id: 17, val: 60, paid: false }];
+await markFixedPaid(2027, 0, 17);
+await markFixedPaid(2027, 0, 17);
+assert.equal(model.db.years[2027].months.janeiro.fixed[0].paid, true);
+assert.equal(writes, 3);
+
+const agenda = el('payment-agenda-list');
+Object.assign(agenda, { contains: () => false, querySelector: () => null, querySelectorAll: () => [] });
+model.setSelectedYear(now.getFullYear());
+el('month-select').value = month;
+model.getMonths()[month].fixed.push({ id: 18, desc: 'Internet', val: 123.45, paid: false, dueDay: now.getDate() });
+window.refreshActiveViews = view.renderDashboard;
+view.renderDashboard();
+assert.match(agenda.innerHTML, /123,45/);
+view.togglePrivacyMode();
+assert.match(agenda.innerHTML, /R\$ •••••/);
+assert.match(agenda.innerHTML, /Vence hoje/);
+assert.doesNotMatch(agenda.innerHTML, /123,45/);
+await markFixedPaid(now.getFullYear(), now.getMonth(), 18);
+assert.doesNotMatch(agenda.innerHTML, /Internet/);
+assert.equal(writes, 4);
+console.log('PASS: saldos, quitação sem duplicidade, rollback e atualização da agenda em modo privacidade.');

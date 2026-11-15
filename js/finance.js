@@ -68,7 +68,7 @@ export function annualSummary(data, year, now = new Date()) {
     cashExpenses: included.reduce((n, m) => n + cents(m.cashExpenses), 0) / 100, months, recorded };
 }
 
-export function cardInvoice(data, card, year, index) {
+export function cardInvoiceBalance(data, card, year, index) {
   const closing = Math.min(31, Math.max(1, Number(card.closing) || 31));
   const previousYear = index === 0 ? year - 1 : year;
   const previousIndex = (index + 11) % 12;
@@ -77,13 +77,7 @@ export function cardInvoice(data, card, year, index) {
   const day = item => Number(String(item.date || '').split('-')[2]);
   const purchases = sum(previous.filter(item => item.method === card.id && day(item) > closing))
     + sum(current.filter(item => item.method === card.id && day(item) > 0 && day(item) <= closing));
-  let payments = 0, debt = 0;
-  history(data, year, index, month => {
-    for (const item of month.variable || []) {
-      if (item.method === card.id) debt += cents(item.val);
-      if (paymentCard(item, data.cards) === card.id) debt -= cents(item.val);
-    }
-  });
+  let payments = 0;
   history(data, Number.MAX_SAFE_INTEGER, 11, (month, y, i) => {
     for (const item of month.variable || []) {
       if (paymentCard(item, data.cards) !== card.id) continue;
@@ -92,6 +86,16 @@ export function cardInvoice(data, card, year, index) {
     }
   });
   return { purchases: purchases / 100, payments: payments / 100,
-    total: Math.max(0, purchases - payments) / 100,
-    available: (cents(card.limit) - Math.max(0, debt)) / 100 };
+    total: Math.max(0, purchases - payments) / 100 };
+}
+
+export function cardInvoice(data, card, year, index) {
+  let debt = 0;
+  history(data, year, index, month => {
+    for (const item of month.variable || []) {
+      if (item.method === card.id) debt += cents(item.val);
+      if (paymentCard(item, data.cards) === card.id) debt -= cents(item.val);
+    }
+  });
+  return { ...cardInvoiceBalance(data, card, year, index), available: (cents(card.limit) - Math.max(0, debt)) / 100 };
 }
