@@ -4,7 +4,8 @@ import { monthlySummary } from './finance.js';
 import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { openDialog, closeDialog } from './modal.js';
-import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
+import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, updateCategoryChart, renderSectionChart } from './view.js';
+import { confirmUnmaskedExport, formatBRL, isPrivacyMode } from './privacy.js';
 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
@@ -97,6 +98,7 @@ export function handleYearChange() {
 
 // --- IMPORTAR / EXPORTAR ---
 export function exportData() {
+    if (!confirmUnmaskedExport('backup JSON')) return;
     const dataStr = JSON.stringify(db, null, 2);
     const blob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -163,6 +165,7 @@ export function applyFilterFixed(cat) {
 }
 
 export function applySort(col) {
+    if (col === 'val' && isPrivacyMode) return;
     if (viewState.sortCol === col) viewState.sortAsc = !viewState.sortAsc;
     else { viewState.sortCol = col; viewState.sortAsc = true; }
     renderMonthly({ viewState, updateCalculations });
@@ -207,9 +210,14 @@ function showViewContent(viewId) {
     return request;
 }
 
-export function refreshActiveViews() {
+export function refreshActiveViews({ maskOtherViews = false } = {}) {
     const viewId = Object.keys(renderViews).find(id =>
         document.getElementById('view-' + id).classList.contains('active'));
+    if (maskOtherViews) {
+        Object.entries(renderViews).forEach(([id, render]) => {
+            if (id !== viewId && isTemplateLoaded(`view-${id}`)) render();
+        });
+    }
     if (viewId) return showViewContent(viewId);
 }
 
@@ -234,7 +242,7 @@ export function updateCalculations() {
     const elCommitted = document.getElementById('m-committed-balance');
     if (elCommitted) {
         elCommitted.innerText = formatBRL(totalBalanceCommitted);
-        elCommitted.style.color = totalBalanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
+        elCommitted.style.color = !isPrivacyMode && totalBalanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
     }
 
     document.getElementById('m-inc').innerText = formatBRL(currentInc);

@@ -29,6 +29,7 @@
   <form class="modal-box dialog-form" onsubmit="event.preventDefault(); saveCardForm()" novalidate>
     <h3 id="card-dialog-title" tabindex="-1">Novo cartão de crédito</h3>
     <div class="dialog-fields">
+      <p id="card-privacy-note" class="privacy-edit-note" hidden>O limite real aparece durante a edição.</p>
       <div class="form-group">
         <label for="card-name">Nome do Cartão</label>
         <input type="text" id="card-name" aria-errormessage="card-feedback" class="input-clean" placeholder="Ex: Nubank" />
@@ -82,6 +83,7 @@
   <form class="modal-box dialog-form" onsubmit="event.preventDefault(); saveGoalForm()" novalidate>
     <h3 id="modal-title" tabindex="-1">Nova Meta</h3>
     <div class="dialog-fields">
+      <p id="goal-privacy-note" class="privacy-edit-note" hidden>Os valores reais aparecem durante a edição.</p>
       <input type="hidden" id="goal-id" />
       <div class="form-group">
         <label for="goal-name">Nome do Objetivo</label>
@@ -154,6 +156,7 @@
     </div>
 
     <div id="trans-fields">
+    <p id="trans-privacy-note" class="privacy-edit-note" hidden>O valor real aparece durante a edição.</p>
     <div class="form-group">
       <label for="trans-kind">Tipo de lançamento</label>
       <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">

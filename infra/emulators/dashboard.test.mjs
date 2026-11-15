@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 const elements = new Map();
 const element = id => {
   if (!elements.has(id)) elements.set(id, { value: '', innerText: '', style: {}, hidden: false,
-    innerHTML: '', classList: { contains: () => id === 'view-dashboard' } });
+    innerHTML: '', setAttribute() {}, classList: { contains: () => id === 'view-dashboard' } });
   return elements.get(id);
 };
 let chartConfig, destroyed = 0;
@@ -14,7 +14,9 @@ globalThis.window = { SIP_FIREBASE: {}, refreshActiveViews: () => view.renderDas
 globalThis.fetch = async () => ({ ok: true, text: async () => '<section>Dashboard</section>' });
 const model = await import('../../js/model.js');
 const view = await import('../../js/view.js');
+const { loadPrivacyPreference } = await import('../../js/privacy.js');
 const navigation = await import('../../js/navigation.js');
+loadPrivacyPreference('account:test');
 model.setSelectedYear(2026);
 model.db.cards = [{ id: 'card' }];
 model.getMonths().dezembro.income = [{ val: 1000 }];

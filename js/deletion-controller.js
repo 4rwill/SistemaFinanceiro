@@ -31,6 +31,7 @@ function clearUndo() {
 }
 onSessionChange(() => {
   closeDeletionDialog(false); clearUndo(); busy = false;
+  for (const id of ['delete-description', 'delete-period', 'delete-warning', 'delete-feedback']) text(id, '');
 });
 function tick() {
   if (!undo) return;

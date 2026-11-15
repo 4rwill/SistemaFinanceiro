@@ -1,16 +1,15 @@
 import { monthlySummary } from './finance.js';
 // pdf-generator.js — Módulo responsável pela geração de relatórios PDF
 import { db, MONTHS, selectedYear, getMonths } from './model.js';
-import { formatBRL, setPrivacyBypass } from './view.js';
+import { confirmUnmaskedExport, formatCurrency } from './privacy.js';
 
 // --- GERAÇÃO DE RELATÓRIO PDF CORPORATIVO (DESIGN PREMIUM) ---
 export function generatePDF() {
+    if (!confirmUnmaskedExport('relatório PDF')) return;
     const btn = document.getElementById('btn-export-pdf');
     const originalText = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando Relatório...';
     btn.disabled = true;
-
-    setPrivacyBypass(true); // Garante que o PDF sempre saia com os valores reais
 
     try {
         const { jsPDF } = window.jspdf;
@@ -54,10 +53,10 @@ export function generatePDF() {
             startY: 50,
             head: [['Saldo Anterior', 'Receitas', 'Despesas Pagas', 'Saldo em Caixa']],
             body: [[
-                formatBRL(previousBalanceReal),
-                formatBRL(currentInc),
-                formatBRL(currentExpPaid),
-                formatBRL(balanceReal)
+                formatCurrency(previousBalanceReal),
+                formatCurrency(currentInc),
+                formatCurrency(currentExpPaid),
+                formatCurrency(balanceReal)
             ]],
             theme: 'grid',
             headStyles: {
@@ -88,7 +87,7 @@ export function generatePDF() {
         doc.setFontSize(10);
         doc.setFont("helvetica", "italic");
         doc.setTextColor(100, 116, 139);
-        doc.text(`* Saldo Comprometido (Considerando fixas pendentes do mês e saldo de cartões): ${formatBRL(totals.projectedBalance)}`, 14, currentY);
+        doc.text(`* Saldo Comprometido (Considerando fixas pendentes do mês e saldo de cartões): ${formatCurrency(totals.projectedBalance)}`, 14, currentY);
 
         currentY += 15;
 
@@ -110,7 +109,7 @@ export function generatePDF() {
                 ...tableOptions,
                 startY: currentY,
                 head: [['RECEITAS / ENTRADAS', 'Valor']],
-                body: data.income.map(item => [item.desc, formatBRL(item.val)]),
+                body: data.income.map(item => [item.desc, formatCurrency(item.val)]),
                 headStyles: { fillColor: [255, 255, 255], textColor: [52, 211, 153], fontStyle: 'bold', fontSize: 11 }
             });
             currentY = doc.lastAutoTable.finalY + 10;
@@ -126,7 +125,7 @@ export function generatePDF() {
                     item.desc,
                     item.cat || 'GERAL',
                     item.paid ? 'Pago' : 'Pendente',
-                    formatBRL(item.val)
+                    formatCurrency(item.val)
                 ]),
                 headStyles: { fillColor: [255, 255, 255], textColor: [15, 23, 42], fontStyle: 'bold', fontSize: 11 },
                 columnStyles: { 2: { fontStyle: 'italic' } }
@@ -144,7 +143,7 @@ export function generatePDF() {
                     item.desc,
                     item.date ? new Date(item.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '-',
                     item.cat || 'GERAL',
-                    formatBRL(item.val)
+                    formatCurrency(item.val)
                 ]),
                 headStyles: { fillColor: [255, 255, 255], textColor: [251, 191, 36], fontStyle: 'bold', fontSize: 11 }
             });
@@ -173,7 +172,6 @@ export function generatePDF() {
         console.error("Erro ao gerar PDF:", error);
         alert("Ocorreu um erro ao montar o relatório.");
     } finally {
-        setPrivacyBypass(false); // Restaura o modo de privacidade da tela
         btn.innerHTML = originalText;
         btn.disabled = false;
     }

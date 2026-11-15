@@ -46,7 +46,8 @@
 
   <div class="section-body" id="body-fixed" inert>
     <div class="section-chart-area" id="chart-area-fixed">
-      <canvas id="chart-fixed"></canvas>
+      <p id="chart-privacy-fixed" class="kpi-help">Gráfico oculto no modo privacidade.</p>
+      <canvas id="chart-fixed" hidden></canvas>
     </div>
 
     <div class="filter-toolbar">
@@ -104,7 +105,8 @@
 
   <div class="section-body open" id="body-variable">
     <div class="section-chart-area" id="chart-area-variable">
-      <canvas id="chart-variable"></canvas>
+      <p id="chart-privacy-variable" class="kpi-help">Gráfico oculto no modo privacidade.</p>
+      <canvas id="chart-variable" hidden></canvas>
     </div>
     <div class="filter-toolbar">
       <i class="fas fa-filter icon-filter"></i>
@@ -123,7 +125,7 @@
             <th scope="col"><button type="button" class="table-sort" onclick="applySort('date')">Data <i aria-hidden="true" class="fas fa-sort sort-icon"></i></button></th>
             <th scope="col"><button type="button" class="table-sort" onclick="applySort('desc')">Descrição <i aria-hidden="true" class="fas fa-sort sort-icon"></i></button></th>
             <th scope="col"><button type="button" class="table-sort" onclick="applySort('cat')">Categoria <i aria-hidden="true" class="fas fa-sort sort-icon"></i></button></th>
-            <th scope="col"><button type="button" class="table-sort" onclick="applySort('val')">Valor <i aria-hidden="true" class="fas fa-sort sort-icon"></i></button></th>
+            <th scope="col"><button type="button" class="table-sort" onclick="applySort('val')" data-sort-value disabled>Valor <i aria-hidden="true" class="fas fa-sort sort-icon"></i></button></th>
             <th>Ações</th>
           </tr>
         </thead>

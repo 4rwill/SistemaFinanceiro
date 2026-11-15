@@ -4,6 +4,9 @@ import { paymentAgenda } from './payment-agenda.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
+import { formatBRL, formatPercent, isPrivacyMode, togglePrivacyPreference } from './privacy.js';
+
+export { formatBRL, formatPercent, isPrivacyMode } from './privacy.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
@@ -52,6 +55,31 @@ const DEFAULT_CATEGORIES = [
 
 // Mantém instâncias de gráficos por seção dentro da View
 const sectionCharts = { fixed: null, variable: null };
+
+function destroySectionChart(type) {
+  sectionCharts[type]?.destroy();
+  sectionCharts[type] = null;
+}
+
+export function clearFinancialViews() {
+  for (const name of ['mainChartInst', 'catChartInst']) {
+    window[name]?.destroy();
+    window[name] = null;
+  }
+  destroySectionChart('fixed');
+  destroySectionChart('variable');
+  transactionPages.clear();
+  for (const view of ['dashboard', 'monthly', 'cards', 'goals']) {
+    const container = document.getElementById(`view-${view}`);
+    if (container) container.innerHTML = '';
+  }
+  const toast = document.getElementById('toast');
+  if (toast) {
+    clearTimeout(toastTimer);
+    toast.classList.remove('show');
+    toast.textContent = '';
+  }
+}
 
 // Cache simples de templates já carregados
 const loadedTemplates = new Set();
@@ -129,39 +157,18 @@ export function showToast({ storage = 'cloud' } = {}) {
 }
 
 // --- MODO PRIVACIDADE ---
-export let isPrivacyMode = localStorage.getItem('privacyMode') !== 'false'; // Padrão: true
-let privacyBypass = false;
+export function updatePrivacyControl() {
+  const button = document.getElementById('btn-privacy-toggle');
+  button?.setAttribute('aria-pressed', String(isPrivacyMode));
+  const icon = document.getElementById('privacy-icon');
+  if (icon) icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
+}
 
 export function togglePrivacyMode() {
-  isPrivacyMode = !isPrivacyMode;
-  localStorage.setItem('privacyMode', isPrivacyMode);
-
-  const icon = document.getElementById('privacy-icon');
-  if (icon) {
-    icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
-  }
-
-  if (typeof window.refreshActiveViews === 'function') {
-    window.refreshActiveViews();
-  }
-}
-
-export function setPrivacyBypass(val) {
-  privacyBypass = val;
-}
-
-export function formatBRL(val) {
-  if (isPrivacyMode && !privacyBypass) {
-    return 'R$ •••••';
-  }
-  return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
-export function formatPercent(val) {
-  if (isPrivacyMode && !privacyBypass) {
-    return '•••%';
-  }
-  return `${val}%`;
+  togglePrivacyPreference();
+  updatePrivacyControl();
+  window.refreshActiveViews?.({ maskOtherViews: isPrivacyMode });
+  if (document.getElementById('search-modal-overlay')?.classList?.contains('open')) window.performGlobalSearch?.();
 }
 
 export function maskCurrency(input) {
@@ -189,6 +196,8 @@ export function formatForInput(num) {
 }
 
 export function updateSortIcons(activeCol, isAsc) {
+  const valueSort = document.querySelector?.('[data-sort-value]');
+  if (valueSort) valueSort.disabled = isPrivacyMode;
   document.querySelectorAll('.sort-icon').forEach((icon) => {
     icon.className = 'fas fa-sort sort-icon';
     icon.style.opacity = '0.3';
@@ -244,11 +253,7 @@ export async function setupUI({ viewState, updateCalculations } = {}) {
     labelMenu.innerText = `Gestão de ${mesCapitalizado}`;
   }
 
-  // Define o ícone inicial do modo privacidade
-  const privacyIcon = document.getElementById('privacy-icon');
-  if (privacyIcon) {
-    privacyIcon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
-  }
+  updatePrivacyControl();
 
   if (document.getElementById('view-dashboard').classList.contains('active')) {
     // Garante que o template esteja no DOM antes de renderizar
@@ -434,7 +439,7 @@ export function renderDashboard() {
           tooltip: {
             callbacks: {
               label: function (context) {
-                return isPrivacyMode ? ` ${context.dataset.label}: R$ •••••` : ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
+                return ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
               },
             },
           },
@@ -458,10 +463,15 @@ export function renderMonthly({ viewState, updateCalculations } = {}) {
   const card = document.getElementById('month-name-display');
   if (card) card.innerText = nomeExibicao;
 
+  // A ordem por valor também indica quais valores são maiores.
+  if (isPrivacyMode && viewState?.sortCol === 'val') {
+    viewState = { ...viewState, sortCol: 'date', sortAsc: true };
+  }
   updateCategoryDropdown(m, viewState);
   renderTableRows(m, 'fixed', viewState);
   renderTableRows(m, 'variable', viewState);
   renderTableRows(m, 'income', viewState);
+  updateSortIcons(viewState?.sortCol || 'date', viewState?.sortAsc ?? true);
 
   if (typeof updateCalculations === 'function') updateCalculations();
   renderSectionChart('fixed');
@@ -643,16 +653,20 @@ export function renderTableRows(month, type, viewState = {}) {
 }
 
 export function updateCategoryChart(data) {
+  const canvas = document.getElementById('catChart');
+  if (!canvas) return;
+  window.catChartInst?.destroy();
+  window.catChartInst = null;
+  canvas.hidden = isPrivacyMode;
+  if (isPrivacyMode) return;
+
   const cats = {};
   data.variable.forEach((v) => {
     const c = v.cat || 'Outros';
     cats[c] = (cats[c] || 0) + Number(v.val);
   });
 
-  const canvas = document.getElementById('catChart');
-  if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (window.catChartInst) window.catChartInst.destroy();
 
   window.catChartInst = new Chart(ctx, {
     type: 'doughnut',
@@ -692,7 +706,7 @@ export function updateCategoryChart(data) {
         tooltip: {
           callbacks: {
             label: function(context) {
-              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
+              return ` ${context.label}: ${formatBRL(context.raw)}`;
             }
           }
         }
@@ -713,7 +727,7 @@ export function renderGoals() {
     const pct = Math.min(100, (g.current / g.target) * 100).toFixed(1);
     const remaining = g.target - g.current;
     let suggestionHTML = '';
-    if (g.date && remaining > 0) {
+    if (!isPrivacyMode && g.date && remaining > 0) {
       const today = new Date();
       const deadline = new Date(g.date);
       const months = (deadline.getFullYear() - today.getFullYear()) * 12 + (deadline.getMonth() - today.getMonth());
@@ -722,7 +736,7 @@ export function renderGoals() {
       } else {
         suggestionHTML = `<div class="suggestion-pill" style="color:var(--danger); border-color:var(--danger); background:rgba(248,113,113,0.1)">Prazo Vencido!</div>`;
       }
-    } else if (remaining <= 0) {
+    } else if (!isPrivacyMode && remaining <= 0) {
       suggestionHTML = `<div class="suggestion-pill" style="color:var(--primary); background:rgba(251,191,36,0.1)">Concluído!</div>`;
     }
 
@@ -736,12 +750,12 @@ export function renderGoals() {
             <div>
                 <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
                 <div class="goal-info">
-                    <div><div class="goal-name">${g.name}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Sem prazo'}</div></div>
+                    <div><div class="goal-name">${escapeHTML(g.name)}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Sem prazo'}</div></div>
                     <div style="font-weight:bold; color:var(--primary);">${formatPercent(pct)}</div>
                 </div>
             </div>
             <div>
-                <div class="progress-bg"><div class="progress-fill" style="width: ${pct}%"></div></div>
+                ${isPrivacyMode ? '' : `<div class="progress-bg"><div class="progress-fill" style="width: ${pct}%"></div></div>`}
                 <div class="goal-stats" style="margin-top: 8px;"><span>${formatBRL(g.current)}</span><span>${formatBRL(g.target)}</span></div>
             </div>
             ${suggestionHTML}
@@ -815,7 +829,7 @@ export function renderCards() {
 
     cardEl.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:start;">
-                <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${card.name}</div>
+                <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${escapeHTML(card.name)}</div>
                 <div style="display:flex; gap: 8px;">
                     <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
                     <button onclick="deleteCard('${card.id}')" class="btn-card-action btn-icon-danger" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash"></i></button>
@@ -834,9 +848,9 @@ export function renderCards() {
                     <span>Fatura: ${formatPercent(pct.toFixed(0))} do Limite</span>
                     <span>Disp: ${formatBRL(available)}</span>
                 </div>
-                <div class="progress-bg" style="background: rgba(255,255,255,0.2);">
+                ${isPrivacyMode ? '' : `<div class="progress-bg" style="background: rgba(255,255,255,0.2);">
                     <div class="progress-fill" style="width:${pct}%; background:${progressColor}; box-shadow: 0 0 10px rgba(255,255,255,0.5);"></div>
-                </div>
+                </div>`}
             </div>
             <div style="margin-top:15px; text-align:right;">
                 <button onclick="payInvoice('${card.id}')" class="btn-pay-invoice">Pagar Fatura</button>
@@ -848,9 +862,15 @@ export function renderCards() {
 
 export function renderSectionChart(type) {
   const chartArea = document.getElementById(`chart-area-${type}`);
-  if (!chartArea || !chartArea.classList.contains('show')) return;
+  if (!chartArea) return;
+  destroySectionChart(type);
+  const canvas = document.getElementById(`chart-${type}`);
+  canvas.hidden = isPrivacyMode;
+  document.getElementById(`chart-privacy-${type}`).hidden = !isPrivacyMode;
+  chartArea.classList.toggle('privacy-chart-hidden', isPrivacyMode);
+  if (isPrivacyMode || !chartArea.classList.contains('show')) return;
 
-  const ctx = document.getElementById(`chart-${type}`).getContext('2d');
+  const ctx = canvas.getContext('2d');
   const currentMonth = document.getElementById('month-select').value;
 
   const list = getMonths()[currentMonth][type] || [];
@@ -866,7 +886,6 @@ export function renderSectionChart(type) {
   const labels = Object.keys(grouped);
   const dataValues = Object.values(grouped);
 
-  if (sectionCharts[type]) sectionCharts[type].destroy();
   if (labels.length === 0) return;
 
   const colors = [
@@ -911,7 +930,7 @@ export function renderSectionChart(type) {
         tooltip: {
           callbacks: {
             label: function (context) {
-              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
+              return ` ${context.label}: ${formatBRL(context.raw)}`;
             },
           },
         },

@@ -3,12 +3,14 @@
 import { db } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
+import { showEditPrivacyNotice } from './privacy.js';
 import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
 let currentGoalId = null;
 let selectedGoalIcon = 'fa-bullseye';
 
 export function openGoalModal(id = null) {
+    showEditPrivacyNotice('goal-privacy-note', id !== null);
     const modal = document.getElementById('goal-modal-overlay');
     clearFormError(modal);
     document.getElementById('goal-name').value = '';

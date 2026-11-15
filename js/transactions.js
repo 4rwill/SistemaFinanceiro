@@ -4,6 +4,7 @@ import { db, selectedYear, MONTHS, getMonths } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { requestDeletion } from './deletion-controller.js';
 import { openDialog, closeDialog } from './modal.js';
+import { showEditPrivacyNotice } from './privacy.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
 import {
     isTransactionSaving, resetTransactionFeedback, validateTransaction,
@@ -59,6 +60,7 @@ export function toggleTransactionCategory() {
 
 function configureTransactionForm(type, id, preserveText = false) {
     resetTransactionFeedback();
+    showEditPrivacyNotice('trans-privacy-note', id !== null);
     const m = document.getElementById('month-select').value;
 
     document.getElementById('trans-id').value = '';
