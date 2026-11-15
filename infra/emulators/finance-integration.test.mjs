@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 let observer, writes = 0, fail = false;
 const elements = new Map();
 const el = id => {
-  if (!elements.has(id)) elements.set(id, { value: '', innerText: '', innerHTML: '', style: {} });
+  if (!elements.has(id)) elements.set(id, { value: '', innerText: '', innerHTML: '', style: {}, setAttribute() {} });
   return elements.get(id);
 };
 globalThis.document = {
@@ -19,7 +19,9 @@ globalThis.window = { refreshActiveViews() {}, SIP_FIREBASE: {
 } };
 const model = await import('../../js/model.js');
 const view = await import('../../js/view.js');
+const { loadPrivacyPreference } = await import('../../js/privacy.js');
 const navigation = await import('../../js/navigation.js');
+loadPrivacyPreference('account:test');
 const { payInvoice, payInvoiceForPeriod } = await import('../../js/cards-controller.js');
 const { markFixedPaid } = await import('../../js/transactions.js');
 model.startAuthObserver(async () => {}); await observer({ uid: 'fictitious' }); model.setSessionAccess(true);

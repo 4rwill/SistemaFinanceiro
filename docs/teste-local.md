@@ -44,6 +44,13 @@ O seed local cria identidades fictícias verificadas e papéis administrativos s
 
 Google continua disponível. No emulador, o popup usa a simulação de identidade, sem exigir sua conta Google real. A associação de senha em Minha conta usa a mesma identidade/UID e não migra dados para outra conta. A verificação e recuperação por e-mail foram implementadas, mas a entrega real de e-mails exige configuração e validação do provedor no Firebase antes da publicação.
 
+### Modo privacidade
+
+- O botão **Valores ocultos** / **Valores visíveis** no cabeçalho alterna a exibição de valores financeiros. Com a privacidade ativa, gráficos, barras de progresso e ordenação por valor também ficam indisponíveis. Descrições, categorias, datas e situação de pagamento continuam visíveis.
+- Cada conta tem sua preferência neste navegador. A demonstração tem uma preferência própria. O primeiro acesso de cada perfil começa com os valores ocultos, inclusive para quem usava a antiga preferência compartilhada.
+- Ao editar um lançamento, cartão ou meta, o formulário mostra os valores reais para permitir a correção. Ao fechar o formulário, as telas de consulta seguem a preferência selecionada.
+- O relatório PDF e o backup JSON contêm os valores reais. Com a privacidade ativa, confirme o aviso para baixar o arquivo. A confirmação mantém a preferência das telas.
+
 ## Funcionalidades implementadas
 
 Cadastro e recuperação agora têm telas próprias (`#signup` e `#recover`), com retorno ao login e histórico do navegador. Cadastro inclui confirmação de senha e envio de verificação após criar a conta; recuperação pede só e-mail e mostra confirmação neutra, sem revelar existência de contas. Conferidos no emulador: bloqueio de senhas divergentes, recuperação com conta fictícia, retorno pelo botão Voltar e cadastro em 390 px sem transbordamento. Captura em `preview-cadastro.png`.

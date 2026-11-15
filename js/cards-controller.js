@@ -2,7 +2,8 @@
 
 import { db, selectedYear, MONTHS, ensureYearExists } from './model.js';
 import { saveChanges } from './save-controller.js';
-import { formatForInput, parseCurrency, formatBRL } from './view.js';
+import { formatForInput, parseCurrency } from './view.js';
+import { formatBRL, isPrivacyMode, showEditPrivacyNotice } from './privacy.js';
 import { cardInvoiceBalance } from './finance.js';
 import { isCalendarDay } from './due-dates.js';
 import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
@@ -16,6 +17,7 @@ let selectedCardColor = '#111';
 
 export function openCardModal(id = null) {
     currentCardId = id;
+    showEditPrivacyNotice('card-privacy-note', id !== null);
     const modal = document.getElementById('card-modal-overlay');
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
@@ -137,7 +139,8 @@ export async function payInvoiceForPeriod(cardId, year, monthIndex) {
     if (!card || !MONTHS[monthIndex]) return;
     const amount = cardInvoiceBalance(db, card, year, monthIndex).total;
     if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
-    if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
+    const question = isPrivacyMode ? 'Registrar o pagamento desta fatura?' : `Pagar fatura de ${formatBRL(amount)}?`;
+    if (confirm(question)) {
         const date = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
         // Preserva o lançamento no período da fatura, inclusive na virada de ano.
         const result = await saveChanges(() => {

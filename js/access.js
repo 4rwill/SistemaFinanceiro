@@ -63,7 +63,9 @@ function guard() { document.body.dataset.access='gate'; setSessionAccess(false);
 function clearTools() { document.querySelectorAll('.session-actions').forEach(el=>el.remove()); }
 function tools(demo = false) {
   clearTools();
-  const closeMenu=()=>document.getElementById('mobile-menu-overlay')?.classList.remove('open');
+  const closeMenu=()=>{
+    if(document.getElementById('mobile-menu-overlay')?.classList.contains('open')) window.closeMobileMenu?.();
+  };
   for(const prefix of ['sidebar','mobile']) {
     const profile=document.getElementById(`${prefix}-user-info`);
     if(!profile)continue;
