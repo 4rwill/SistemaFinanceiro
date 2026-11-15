@@ -41,12 +41,14 @@ export function resetMemory() {
 }
 export function beginDemo() {
   resetMemory(); licensed = false; demoMode = true;
-  const months = db.years[new Date().getFullYear()].months;
-  const month = MONTHS[new Date().getMonth()];
+  const today = new Date();
+  const months = db.years[today.getFullYear()].months;
+  const month = MONTHS[today.getMonth()];
+  const date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
   months[month].income = [{ id: 101, desc: 'Salário demonstrativo', val: 6500 }];
-  months[month].fixed = [{ id: 102, desc: 'Moradia', val: 1600, cat: 'MORADIA', paid: true }];
-  months[month].variable = [{ id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date: new Date().toISOString().slice(0,10) }];
-  db.cards = [{ id: 'demo-card', name: 'Cartão demonstração', limit: 5000, closing: '20', color: '#4338ca' }];
+  months[month].fixed = [{ id: 102, desc: 'Moradia', val: 1600, cat: 'MORADIA', paid: true, dueDay: 10 }];
+  months[month].variable = [{ id: 103, desc: 'Mercado', val: 380, cat: 'ALIMENTAÇÃO', paid: true, date }];
+  db.cards = [{ id: 'demo-card', name: 'Cartão demonstração', limit: 5000, closing: '20', dueDay: 27, color: '#4338ca' }];
   db.goals = [{ id: 104, name: 'Reserva de emergência', target: 15000, current: 4200, date: `${new Date().getFullYear()+1}-12-01`, icon: 'fa-shield-alt' }];
 }
 export let currentUser = null; // Guarda quem está logado

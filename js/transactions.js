@@ -46,6 +46,9 @@ function configureTransactionForm(type, id, preserveText = false) {
     }
     document.getElementById('trans-cat').value = '';
     document.getElementById('trans-paid').checked = false;
+    const dueDayInput = document.getElementById('trans-due-day');
+    dueDayInput.value = '';
+    document.getElementById('field-due-day').hidden = type !== 'fixed';
 
     document.querySelectorAll('.month-check input').forEach(cb => { cb.checked = false; });
 
@@ -164,6 +167,7 @@ function configureTransactionForm(type, id, preserveText = false) {
                 }
             }
             if (type === 'fixed') {
+                dueDayInput.value = item.dueDay ?? '';
                 document.getElementById('trans-paid').checked = item.paid;
                 document.getElementById('trans-cat').value = item.cat || '';
             }
@@ -219,9 +223,9 @@ export function changeTransactionType(type) {
             { duration: 200, easing: 'ease-out' },
         );
     }
-    const fields = form.querySelectorAll('#field-date, #field-method, #field-cat, #field-paid, #field-months');
+    const fields = form.querySelectorAll('#field-date, #field-method, #field-cat, #field-paid, #field-months, #field-due-day');
     for (const field of fields) {
-        if (field.style.display === 'none') continue;
+        if (field.hidden || field.style.display === 'none') continue;
         field.animate(
             [{ opacity: 0.45, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }],
             { duration: 160, easing: 'ease-out' },
@@ -239,8 +243,9 @@ export async function saveTransactionForm(addAnother = false) {
     const methodInput = document.querySelector('input[name="trans-method"]:checked');
     const method = methodInput ? methodInput.value : 'debit';
     const date = document.getElementById('trans-date').value;
+    const dueDay = document.getElementById('trans-due-day').value;
 
-    if (!validateTransaction({ description: desc, value: val, type })) return;
+    if (!validateTransaction({ description: desc, value: val, type, dueDay })) return;
     if (type === 'fixed' && currentTransId === null &&
         ![...document.querySelectorAll('.month-check input')].some(input => input.checked)) {
         document.getElementById('field-months').open = true;
@@ -277,6 +282,8 @@ export async function saveTransactionForm(addAnother = false) {
                             list[idx].desc = desc;
                             list[idx].val = val;
                             list[idx].cat = catValue;
+                            if (dueDay) list[idx].dueDay = Number(dueDay);
+                            else delete list[idx].dueDay;
                             if (m === currentMonth) {
                                 list[idx].paid = isPaidInput;
                                 targetHighlightId = list[idx].id;
@@ -285,7 +292,8 @@ export async function saveTransactionForm(addAnother = false) {
                             const newId = Date.now() + Math.random();
                             if (m === currentMonth) targetHighlightId = newId;
 
-                            list.push({ id: newId, desc: desc, val: val, cat: catValue, paid: statusPago });
+                            list.push({ id: newId, desc, val, cat: catValue, paid: statusPago,
+                                ...(dueDay ? { dueDay: Number(dueDay) } : {}) });
                         }
                     } else {
                         if (idx > -1) list.splice(idx, 1);
@@ -310,7 +318,7 @@ export async function saveTransactionForm(addAnother = false) {
                         val: val,
                         date,
                         cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                        method: method
+                        method
                     };
                     getMonths()[currentMonth][type].push(newItem);
                 }

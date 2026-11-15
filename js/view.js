@@ -1,4 +1,5 @@
 import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
+import { cardInvoiceDueDate, dueDateInMonth, formatDueDate } from './due-dates.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
@@ -464,6 +465,11 @@ function updateCategoryDropdown(month, viewState = {}) {
   }
 }
 
+function dueDateLabel(value) {
+  const date = formatDueDate(value);
+  return date ? `<small class="transaction-due">Vence em ${date}</small>` : '';
+}
+
 export function renderTableRows(month, type, viewState = {}) {
   const originalList = getMonths()[month][type];
   let tbody;
@@ -494,7 +500,7 @@ export function renderTableRows(month, type, viewState = {}) {
                         <i class="fas ${item.paid ? 'fa-check' : 'fa-clock'}"></i> ${item.paid ? 'PAGO' : 'PEND'}
                     </div>
                 </td>
-                <td>${escapeHTML(item.desc)}</td>
+                <td>${escapeHTML(item.desc)}${dueDateLabel(dueDateInMonth(selectedYear, MONTHS.indexOf(month), item.dueDay))}</td>
                 <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
@@ -738,6 +744,7 @@ export function renderCards() {
 
   db.cards.forEach((card) => {
     const closingDay = Number(card.closing) || 31;
+    const invoiceDue = cardInvoiceDueDate(card, selectedYear, currentIdx);
     const invoice = cardInvoice(db, card, selectedYear, currentIdx);
     const invoiceTotal = invoice.total;
     const available = invoice.available;
@@ -760,6 +767,7 @@ export function renderCards() {
                 <div style="font-size:0.8rem; opacity:0.9;">
                     Fatura de ${currentMonthName === 'marco' ? 'Março' : currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1)}
                     <br><span style="font-size:0.7rem; opacity:0.7;">(Fecha dia ${closingDay})</span>
+                    ${dueDateLabel(invoiceDue)}
                 </div>
                 <div style="font-size:1.5rem; font-weight:bold; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${formatBRL(invoiceTotal)}</div>
             </div>

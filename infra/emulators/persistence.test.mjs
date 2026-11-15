@@ -180,6 +180,7 @@ for (const id of ['trans-desc', 'trans-val', 'trans-cat']) assert.equal(element(
 const savedPurchase = model.getMonths()[month].variable.pop();
 assert.equal(savedPurchase.method, credit.value);
 assert.equal(savedPurchase.date, customDate);
+assert.equal(Object.hasOwn(savedPurchase, 'dueDate'), false);
 paymentOptions = [];
 
 // Edição e replicação de fixas: rollback abrange todos os meses.
@@ -189,6 +190,7 @@ assert.equal(element('trans-recurrence-summary').textContent, 'Somente neste mê
 model.getMonths()[month].fixed = [{ id: 10, desc: 'Aluguel', val: 100, cat: 'CONTAS', paid: false }];
 transactions.openTransactionModal('fixed', 10);
 element('trans-desc').value = 'Aluguel editado'; element('trans-val').value = '200,00';
+element('trans-due-day').value = '31';
 checks.get(model.MONTHS[1]).checked = true;
 const fixedBefore = structuredClone(model.db);
 writeError = Error('Falha simulada');
@@ -204,6 +206,7 @@ writeError = null;
 await transactions.saveTransactionForm();
 assert.equal(model.getMonths()[month].fixed[0].val, 200);
 assert.equal(model.getMonths()[model.MONTHS[1]].fixed.length, 1);
+assert.equal(model.getMonths()[model.MONTHS[1]].fixed[0].dueDay, 31);
 transactions.openTransactionModal('fixed', 10);
 assert.equal(element('field-months').open, true);
 assert.equal(element('trans-recurrence-summary').textContent, '2 meses selecionados');
@@ -211,6 +214,11 @@ transactions.closeTransactionModal();
 
 cards.openCardModal();
 element('card-name').value = 'Cartão de teste'; element('card-limit').value = '500,00';
+element('card-closing').value = '25';
+element('card-due-day').value = '32';
+await cards.saveCardForm();
+assert.equal(model.db.cards.length, 0);
+element('card-due-day').value = '5';
 writeError = Error('Falha simulada');
 await cards.saveCardForm();
 assert.equal(model.db.cards.length, 0);
@@ -218,6 +226,8 @@ assert(element('card-modal-overlay').classList.contains('open'));
 assert.equal(element('card-name').value, 'Cartão de teste');
 writeError = null; await cards.saveCardForm();
 assert.equal(model.db.cards.length, 1);
+assert.equal(model.db.cards[0].dueDay, 5);
+assert.equal(model.db.cards[0].closing, '25');
 const cardId = model.db.cards[0].id;
 writeError = Error('Falha simulada');
 await cards.deleteCard(cardId);
@@ -278,6 +288,16 @@ navigation.handleImport(importInput); await importFinished;
 assert.equal(writes.length, demoWrites);
 assert.match(messages.at(-1), /demonstração/);
 assert(!messages.at(-1).includes('salvos na nuvem com sucesso'));
+const backup = {
+  years: { 2028: { months: { fevereiro: {
+    fixed: [{ desc: 'Com vencimento', dueDay: 31 }, { desc: 'Legado' }],
+    variable: [{ date: '2028-02-29', dueDate: '2028-03-05' }], income: [],
+  } } } },
+  cards: [{ closing: '25', dueDay: 5 }, { closing: '20' }], goals: [],
+};
+navigation.handleImport({ value: 'backup.json', files: [{ text: JSON.stringify(backup) }] });
+await importFinished;
+assert.deepEqual(JSON.parse(JSON.stringify(model.db)), backup);
 const { showToast } = await import('../../js/view.js');
 showToast({ storage: 'memory' });
 assert.match(element('toast').innerHTML, /não salvo na nuvem/);
