@@ -31,6 +31,7 @@ O novo campo opcional é preservado pelo backup JSON e pelo `setDb()`. Dados ant
 ### Detalhe da fatura
 
 - A tela de cartões usa o mesmo ciclo e o mesmo saldo pendente da agenda e da quitação. A seção da próxima fatura mostra as compras do mês selecionado após o fechamento e as já registradas no mês seguinte até seu fechamento. Cada compra entra em um único ciclo.
+- As listas de compras podem ser recolhidas, buscadas por descrição ou categoria e filtradas por categoria. A paginação usa até 20 compras por página. Filtros e paginação afetam somente as linhas exibidas.
 - A dívida total e o limite disponível mostram a posição acumulada até o fim do mês selecionado. Um pagamento com vínculo explícito abate a fatura indicada mesmo se registrado em outro mês. Para a posição acumulada, vale o mês em que a saída de caixa foi lançada.
 - Datas ausentes, inválidas ou incompatíveis com o mês de registro ficam em **Compras sem ciclo** e seguem na dívida. Pagamentos reconhecíveis como pagamentos de fatura, mas sem vínculo confiável, permanecem como saídas de caixa e aparecem em **Pagamentos sem associação** no mês em que foram lançados. Metadados com mês/ano inválido também ficam sem associação.
 - Quando a compra já tem `installment: { number, total }` com número e quantidade válidos, o detalhe exibe **parcela N de M**. O cadastro e a distribuição das parcelas pertencem à #49.

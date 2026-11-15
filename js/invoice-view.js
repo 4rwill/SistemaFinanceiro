@@ -2,13 +2,18 @@ import { cardInvoiceDetails } from './finance.js';
 import { db, MONTHS, selectedYear } from './model.js';
 import { cardInvoiceDueDate, formatDueDate } from './due-dates.js';
 import { formatBRL } from './privacy.js';
+import { paginate } from './pagination.js';
 import { escapeHTML } from './view.js';
 
 let selectedCardId = null;
+let purchasePeriod;
+const purchaseStates = new Map();
 const periodLabel = (year, month) => `${MONTHS[month].replace('marco', 'março')} de ${year}`;
 
 export function resetInvoiceDetails() {
   selectedCardId = null;
+  purchasePeriod = undefined;
+  purchaseStates.clear();
 }
 
 export function openInvoiceDetails(cardId) {
@@ -45,8 +50,99 @@ function invoiceRow(description, secondary, date, value) {
 }
 
 function purchaseRows(items) {
-  return [...items].sort((a, b) => a.date.localeCompare(b.date)).map(item =>
-    invoiceRow(purchaseDescription(item), item.cat || 'Sem categoria', formatDueDate(item.date), item.val));
+  return [...items].sort((a, b) => a.date.localeCompare(b.date)).map(item => ({ item, date: formatDueDate(item.date) }));
+}
+
+const purchaseCategory = item => String(item.cat ?? '').trim() || 'Sem categoria';
+const normalizedSearch = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR');
+const countLabel = count => `${count} ${count === 1 ? 'compra' : 'compras'}`;
+
+function purchaseSection({ key, title, rows, empty, note }) {
+  const state = purchaseStates.get(key) || { open: key === 'current', query: '', category: '', page: 1 };
+  purchaseStates.set(key, state);
+  const categories = [...new Set(rows.map(({ item }) => purchaseCategory(item)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return `<details id="invoice-purchases-${key}" class="invoice-section invoice-purchases" ${state.open ? 'open' : ''}>
+    <summary>
+      <strong id="invoice-purchase-title-${key}">${title}</strong>
+      <span>${countLabel(rows.length)}</span>
+      <i class="fas fa-chevron-down" aria-hidden="true"></i>
+    </summary>
+    <div class="invoice-purchase-content">
+      ${note ? `<p>${note}</p>` : ''}
+      ${rows.length ? `<div class="invoice-filters">
+        <label>Buscar compras<input type="search" placeholder="Descrição ou categoria" /></label>
+        <label>Categoria<select><option value="">Todas as categorias</option>${categories.map(category =>
+          `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join('')}</select></label>
+      </div>
+      <div class="invoice-filter-status" hidden>
+        <p role="status" data-purchase-count></p>
+        <button type="button" class="btn-cancel" data-reset-filters hidden>Limpar filtros</button>
+      </div>
+      <div data-purchase-results tabindex="-1"></div>
+      <nav class="invoice-purchase-pagination" aria-labelledby="invoice-purchase-title-${key}" hidden>
+        <button type="button" class="btn-cancel" data-purchase-prev>Anterior</button>
+        <span data-purchase-page></span>
+        <button type="button" class="btn-cancel" data-purchase-next>Próxima</button>
+      </nav>` : `<p>${empty}</p>`}
+    </div>
+  </details>`;
+}
+
+function bindPurchaseSection({ key, rows }) {
+  const section = document.getElementById(`invoice-purchases-${key}`);
+  const state = purchaseStates.get(key);
+  section.ontoggle = () => { state.open = section.open; };
+  if (!rows.length) return;
+
+  const query = section.querySelector('input');
+  const category = section.querySelector('select');
+  const clear = section.querySelector('[data-reset-filters]');
+  const count = section.querySelector('[data-purchase-count]');
+  const filterStatus = count.parentElement;
+  const results = section.querySelector('[data-purchase-results]');
+  const pagination = section.querySelector('nav');
+  const previous = section.querySelector('[data-purchase-prev]');
+  const next = section.querySelector('[data-purchase-next]');
+  const pageLabel = section.querySelector('[data-purchase-page]');
+  query.value = state.query;
+  category.value = state.category;
+  if (!category.value) category.value = state.category = '';
+
+  function renderResults() {
+    const term = normalizedSearch(state.query);
+    const matches = rows.filter(({ item }) => {
+      const label = purchaseCategory(item);
+      return (!state.category || label === state.category) &&
+        (!term || normalizedSearch(`${purchaseDescription(item)} ${label}`).includes(term));
+    });
+    const { items, page, pages, total, start, end } = paginate(matches, state.page);
+    state.page = page;
+    count.textContent = pages > 1 ? `${start}–${end} de ${countLabel(total)}` : countLabel(total);
+    results.innerHTML = total ? `<ul class="invoice-entries" role="list">${items.map(({ item, date }) =>
+      invoiceRow(purchaseDescription(item), purchaseCategory(item), date, item.val)).join('')}</ul>` : '<p>Nenhuma compra encontrada para estes filtros.</p>';
+    const hasFilters = Boolean(state.query || state.category);
+    clear.hidden = !hasFilters;
+    filterStatus.hidden = !hasFilters && pages === 1;
+    pagination.hidden = pages === 1;
+    previous.disabled = page === 1;
+    next.disabled = page === pages;
+    pageLabel.textContent = `Página ${page} de ${pages}`;
+  }
+
+  function filter() {
+    Object.assign(state, { query: query.value, category: category.value, page: 1 });
+    renderResults();
+  }
+  query.oninput = filter;
+  category.onchange = filter;
+  clear.onclick = () => {
+    query.value = category.value = '';
+    filter();
+    query.focus();
+  };
+  previous.onclick = () => { state.page--; renderResults(); results.focus(); };
+  next.onclick = () => { state.page++; renderResults(); results.focus(); };
+  renderResults();
 }
 
 function paymentRow(item, year, month, type) {
@@ -77,6 +173,9 @@ export function renderInvoiceDetails() {
 
   const year = selectedYear;
   const month = MONTHS.indexOf(document.getElementById('month-select').value);
+  const period = `${year}:${month}`;
+  if (period !== purchasePeriod) purchaseStates.clear();
+  purchasePeriod = period;
   const details = cardInvoiceDetails(db, card, year, month);
   const due = formatDueDate(cardInvoiceDueDate(card, year, month));
   const title = document.getElementById('invoice-title');
@@ -89,6 +188,12 @@ export function renderInvoiceDetails() {
 
   const payments = details.paymentRows.map(({ item, year, month }) =>
     paymentRow(item, year, month, item.invoicePayment ? 'Vinculado a esta fatura' : 'Registro legado identificado'));
+  const currentPurchases = { key: 'current', title: 'Compras desta fatura', rows: purchaseRows(details.purchaseRows), empty: 'Nenhuma compra neste ciclo.' };
+  const nextPurchases = { key: 'next', title: `Compras na próxima fatura · ${periodLabel(details.next.year, details.next.month)}`,
+    rows: purchaseRows(details.next.purchases), empty: 'Nenhuma compra lançada para o próximo ciclo.' };
+  const undatedPurchases = { key: 'undated', title: 'Compras sem ciclo', rows: details.undatedPurchases.map(({ item, year, month }) =>
+    ({ item, date: `Registro em ${periodLabel(year, month)}` })),
+    note: 'Estas compras têm data ausente ou incompatível com o mês registrado. Elas entram na dívida acumulada do cartão, fora do saldo da fatura.' };
   const status = details.total > 0 ? 'Em aberto' : details.purchaseRows.length && details.payments > 0 ? 'Quitada' : 'Sem saldo a pagar';
   const payHadFocus = document.activeElement?.id === 'invoice-pay';
   content.innerHTML = `
@@ -111,17 +216,17 @@ export function renderInvoiceDetails() {
       </dl>
       <p>Posição até o fim de ${periodLabel(year, month)}. Inclui compras já lançadas para ciclos seguintes.</p>
     </div>
-    ${invoiceSection('Compras desta fatura', purchaseRows(details.purchaseRows), details.purchaseRows.length ? '' : 'Nenhuma compra neste ciclo.')}
+    ${purchaseSection(currentPurchases)}
     ${invoiceSection('Pagamentos desta fatura', payments, payments.length ? '' : 'Nenhum pagamento associado a este ciclo.')}
-    ${invoiceSection(`Compras na próxima fatura · ${periodLabel(details.next.year, details.next.month)}`,
-      purchaseRows(details.next.purchases), details.next.purchases.length ? '' : 'Nenhuma compra lançada para o próximo ciclo.')}
-    ${details.undatedPurchases.length ? invoiceSection('Compras sem ciclo', details.undatedPurchases.map(({ item, year, month }) =>
-      invoiceRow(purchaseDescription(item), item.cat || 'Sem categoria', `Registro em ${periodLabel(year, month)}`, item.val)),
-      'Estas compras têm data ausente ou incompatível com o mês registrado. Elas entram na dívida acumulada do cartão, fora do saldo da fatura.') : ''}
+    ${purchaseSection(nextPurchases)}
+    ${undatedPurchases.rows.length ? purchaseSection(undatedPurchases) : ''}
     ${details.unlinkedPayments.length ? invoiceSection('Pagamentos sem associação', details.unlinkedPayments.map(item =>
       paymentRow(item, year, month, 'Cartão não identificado')),
       'Há registros deste mês sem vínculo confiável. Eles permanecem como saídas de caixa. Confira os lançamentos antes de quitar a fatura.') : ''}`;
 
+  bindPurchaseSection(currentPurchases);
+  bindPurchaseSection(nextPurchases);
+  if (undatedPurchases.rows.length) bindPurchaseSection(undatedPurchases);
   const pay = document.getElementById('invoice-pay');
   if (pay) pay.onclick = () => window.payInvoiceForPeriod(card.id, year, month);
   if (payHadFocus) (pay || title).focus({ preventScroll: true });
