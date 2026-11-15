@@ -162,8 +162,6 @@ export function updatePrivacyControl() {
   button?.setAttribute('aria-pressed', String(isPrivacyMode));
   const icon = document.getElementById('privacy-icon');
   if (icon) icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
-  const label = document.getElementById('privacy-label');
-  if (label) label.textContent = isPrivacyMode ? 'Valores ocultos' : 'Valores visíveis';
 }
 
 export function togglePrivacyMode() {

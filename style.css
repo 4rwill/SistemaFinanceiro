@@ -2324,12 +2324,12 @@ button.drawer-item { color: var(--text-main); }
 .color-picker-wrapper:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 #search-modal-overlay button, #btn-privacy-toggle { min-width: 44px; min-height: 44px; }
 #btn-privacy-toggle {
-    display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px;
-    border: var(--border); border-radius: 9px; background: #ffffff08;
-    color: var(--text-main); font: inherit; font-size: .75rem; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    border: 0; border-radius: 9px; background: transparent;
+    color: var(--text-muted); font-size: 1.1rem; cursor: pointer;
 }
 #btn-privacy-toggle[aria-pressed="true"] { color: var(--primary); }
-.header-title-group > :first-child { flex-wrap: wrap; }
+#btn-privacy-toggle:hover { background: #ffffff08; }
 .section-chart-area.privacy-chart-hidden { height: auto; }
 .section-chart-area [hidden], #dashboard-chart-content[hidden], #catChart[hidden] { display: none !important; }
 .privacy-edit-note { margin: 0 0 10px; color: var(--text-muted); font-size: .8rem; }
