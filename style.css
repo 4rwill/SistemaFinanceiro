@@ -429,6 +429,15 @@ tr:hover td {
     border-bottom-color: var(--primary);
 }
 
+.input-clean.due-day-input {
+    border-bottom: 1px solid #64748b;
+    padding: 10px 0;
+}
+
+.input-clean.due-day-input:focus {
+    border-bottom-color: var(--primary);
+}
+
 .status-badge {
     display: inline-flex;
     align-items: center;

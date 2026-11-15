@@ -549,7 +549,7 @@ export function renderTableRows(month, type, viewState = {}) {
       tr.id = `row-${item.id}`;
       tr.innerHTML = `
                 <td>${dateDisplay}</td>
-                <td>${escapeHTML(item.desc)}${dueDateLabel(item.dueDate)}</td>
+                <td>${escapeHTML(item.desc)}</td>
                 <td><span class="status-badge status-pending" style="background:rgba(251, 191, 36, 0.1); color:var(--primary)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>

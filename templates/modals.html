@@ -49,7 +49,7 @@
     </div>
     <div class="form-group">
       <label for="card-due-day">Dia de vencimento da fatura (opcional)</label>
-      <input type="number" id="card-due-day" class="input-clean" min="1" max="31" aria-describedby="card-due-help" />
+      <input type="number" id="card-due-day" class="input-clean due-day-input" min="1" max="31" placeholder="Ex.: 5" aria-describedby="card-due-help" />
       <p id="card-due-help" class="kpi-help">Se for igual ou anterior ao dia de fechamento, o vencimento fica no mês seguinte.</p>
     </div>
     <div class="form-group">
@@ -194,14 +194,9 @@
 
     <div class="form-group" id="field-due-day" hidden>
       <label for="trans-due-day">Dia de vencimento (opcional)</label>
-      <input type="number" id="trans-due-day" class="input-clean" min="1" max="31" aria-describedby="trans-due-day-help trans-due-day-error" />
+      <input type="number" id="trans-due-day" class="input-clean due-day-input" min="1" max="31" placeholder="Ex.: 10" aria-describedby="trans-due-day-help trans-due-day-error" />
       <p id="trans-due-day-help" class="kpi-help">Em meses mais curtos, vale o último dia do mês.</p>
       <p id="trans-due-day-error" class="field-error"></p>
-    </div>
-    <div class="form-group" id="field-due-date" hidden>
-      <label for="trans-due-date">Data de vencimento (opcional)</label>
-      <input type="date" id="trans-due-date" class="input-clean" aria-describedby="trans-due-date-error" />
-      <p id="trans-due-date-error" class="field-error"></p>
     </div>
 
     <div class="form-group" id="field-method" style="display: none;">

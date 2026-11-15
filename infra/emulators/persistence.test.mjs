@@ -167,7 +167,6 @@ element('trans-date').value = customDate;
 element('trans-desc').value = 'Compra de teste';
 element('trans-val').value = '50,00';
 element('trans-cat').value = 'TESTE';
-element('trans-due-date').value = '2028-01-05';
 writeError = Error('Falha simulada');
 await transactions.saveTransactionForm(true);
 assert.equal(element('trans-desc').value, 'Compra de teste');
@@ -177,11 +176,11 @@ await transactions.saveTransactionForm(true);
 assert(element('trans-modal-overlay').classList.contains('open'));
 assert.equal(element('trans-date').value, customDate);
 assert(credit.checked);
-for (const id of ['trans-desc', 'trans-val', 'trans-cat', 'trans-due-date']) assert.equal(element(id).value, '');
+for (const id of ['trans-desc', 'trans-val', 'trans-cat']) assert.equal(element(id).value, '');
 const savedPurchase = model.getMonths()[month].variable.pop();
 assert.equal(savedPurchase.method, credit.value);
 assert.equal(savedPurchase.date, customDate);
-assert.equal(savedPurchase.dueDate, '2028-01-05');
+assert.equal(Object.hasOwn(savedPurchase, 'dueDate'), false);
 paymentOptions = [];
 
 // Edição e replicação de fixas: rollback abrange todos os meses.

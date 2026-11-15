@@ -1,7 +1,7 @@
 import { getSessionRevision } from './model.js';
 import { isCalendarDate, isCalendarDay } from './due-dates.js';
 
-const fieldIds = ['trans-desc', 'trans-val', 'trans-date', 'trans-due-day', 'trans-due-date'];
+const fieldIds = ['trans-desc', 'trans-val', 'trans-date', 'trans-due-day'];
 const boundFields = new WeakSet();
 let pending = null;
 
@@ -43,7 +43,7 @@ export function resetTransactionFeedback() {
   showTransactionFeedback();
 }
 
-export function validateTransaction({ description, value, type, dueDay, dueDate }) {
+export function validateTransaction({ description, value, type, dueDay }) {
   fieldIds.forEach(clearFieldError);
   const errors = [];
   if (!description) errors.push(['trans-desc', 'Informe uma descrição para o lançamento.']);
@@ -56,9 +56,6 @@ export function validateTransaction({ description, value, type, dueDay, dueDate 
   }
   if (type === 'fixed' && (document.getElementById('trans-due-day')?.validity?.badInput || (dueDay && !isCalendarDay(dueDay)))) {
     errors.push(['trans-due-day', 'Informe um dia inteiro entre 1 e 31.']);
-  }
-  if (type === 'variable' && (document.getElementById('trans-due-date')?.validity?.badInput || (dueDate && !isCalendarDate(dueDate)))) {
-    errors.push(['trans-due-date', 'Informe uma data de vencimento válida.']);
   }
   errors.forEach(([id, message]) => {
     document.getElementById(id).setAttribute('aria-invalid', 'true');
