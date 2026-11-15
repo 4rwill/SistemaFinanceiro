@@ -10,6 +10,7 @@ class Element {
   classList = {
     items: new Set(), add(v) { this.items.add(v); }, remove(v) { this.items.delete(v); },
     contains(v) { return this.items.has(v); },
+    toggle(v, on) { if (on) this.add(v); else this.remove(v); },
   };
   setAttribute(key, value) { this.attributes.set(key, value); }
   getAttribute(key) { return this.attributes.get(key); }
@@ -32,17 +33,49 @@ globalThis.document = {
 };
 globalThis.localStorage = { getItem: () => null };
 globalThis.alert = message => alerts.push(message);
-globalThis.window = { refreshActiveViews() {}, SIP_FIREBASE: {
+let mobile = false;
+const viewportListeners = new Map();
+globalThis.window = { refreshActiveViews() {}, matchMedia: () => ({ matches: mobile }), visualViewport: {
+  scale: 1, height: 800, offsetTop: 0,
+  addEventListener(event, handler) { viewportListeners.set(event, handler); },
+}, SIP_FIREBASE: {
   db: {}, auth: {}, provider: {}, doc: () => ({}),
   onAuthStateChanged: (_auth, callback) => { observer = callback; return () => {}; },
   setDoc: async (...args) => { writes++; return write(...args); },
 } };
 const model = await import('../../js/model.js');
 const form = await import('../../js/transactions.js');
+el('trans-modal-overlay').style.setProperty = (name, value) => { el('trans-modal-overlay').style[name] = value; };
+document.documentElement = { clientHeight: 800 };
 model.setModelHooks({ showToast: result => notices.push(result), updateCalculations() {} });
 model.startAuthObserver(async () => {});
 await observer({ uid: 'client-a' }); model.setSessionAccess(true);
 const month = model.MONTHS[0]; el('month-select').value = month;
+
+// Mobile: abrir não força o teclado. Ao reduzir a área visível, rola só os campos.
+mobile = true;
+const trigger = el('quick-add');
+trigger.focus();
+form.openTransactionModal('variable');
+assert.equal(document.activeElement, el('trans-modal-title'));
+const fields = el('trans-fields');
+const valueInput = el('trans-val');
+fields.contains = node => node === valueInput;
+fields.getBoundingClientRect = () => ({ top: 60, bottom: 360 });
+valueInput.matches = () => true;
+valueInput.getBoundingClientRect = () => ({ top: 390, bottom: 434 });
+valueInput.focus();
+window.visualViewport.height = 420;
+viewportListeners.get('resize')();
+assert.equal(fields.scrollTop, 86);
+assert.equal(el('trans-modal-overlay').style['--transaction-viewport-height'], '420px');
+assert(el('trans-modal-overlay').classList.contains('keyboard-open'));
+form.toggleTransactionCategory();
+assert.equal(el('trans-category-toggle').getAttribute('aria-expanded'), 'true');
+form.closeTransactionModal();
+assert.equal(document.activeElement, trigger);
+mobile = false;
+window.visualViewport.height = 800;
 
 // Não persiste campos inválidos e indica/foca o primeiro erro.
 form.openTransactionModal('income');

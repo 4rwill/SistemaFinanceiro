@@ -698,6 +698,85 @@ select option {
 #trans-modal-overlay .transaction-form-actions > :first-child { margin-right: auto; }
 #trans-modal-overlay #trans-save-another { border-color: transparent; background: transparent; }
 #trans-modal-overlay #trans-save-another:hover { background: #ffffff0b; }
+.transaction-mobile-back,
+#trans-category-toggle,
+#trans-mobile-save-another { display: none; }
+
+@media (max-width: 768px) {
+    #trans-modal-overlay .modal-box {
+        width: 100%;
+        max-width: none;
+        height: 100%;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: #0f172a;
+    }
+    #trans-modal-overlay .transaction-modal-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) 16px 8px 8px;
+    }
+    #trans-modal-overlay.keyboard-open .transaction-modal-heading {
+        padding-top: max(0px, calc(env(safe-area-inset-top) - var(--transaction-viewport-top, 0px)));
+    }
+    .transaction-mobile-back {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 44px;
+        background: transparent;
+        border: 0;
+        border-radius: 8px;
+        color: var(--text-main);
+        cursor: pointer;
+    }
+    .transaction-modal-heading p { margin-top: 2px; }
+    #trans-fields { flex: 1 1 auto; padding: 12px 16px 16px; scroll-padding-block: 12px; }
+    #trans-fields .input-clean { font-size: 16px; }
+    #trans-fields :is(#trans-desc, #trans-val, #trans-date, #trans-due-day, #trans-cat) {
+        min-height: 44px;
+        padding: 8px 10px !important;
+        border: 1px solid var(--action-border) !important;
+        border-radius: 8px;
+        background: #ffffff08;
+        text-align: start;
+    }
+    #trans-fields .input-clean[aria-invalid="true"] { border-color: var(--danger) !important; }
+    #trans-fields .input-clean:focus-visible { outline-offset: 0; }
+    #trans-category-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--action-border);
+        border-radius: 8px;
+        background: #ffffff08;
+        color: var(--text-main);
+        font: inherit;
+        cursor: pointer;
+    }
+    #trans-category-toggle[aria-expanded="false"] + #trans-category-content { display: none; }
+    #trans-category-toggle[aria-expanded="true"] i { rotate: 180deg; }
+    #trans-category-content { margin-top: 12px; }
+    #trans-mobile-save-another:not([hidden]) {
+        display: block;
+        width: 100%;
+        border-color: transparent;
+        background: transparent;
+        color: var(--primary);
+        font-size: .875rem;
+    }
+    #trans-modal-overlay .transaction-form-actions {
+        flex: 0 0 auto;
+        padding: 8px 16px max(8px, env(safe-area-inset-bottom));
+    }
+    #trans-modal-overlay.keyboard-open .transaction-form-actions { padding-bottom: 8px; }
+    #trans-modal-overlay .transaction-form-actions > :is(.transaction-desktop-cancel, #trans-save-another) { display: none; }
+    #trans-modal-overlay .transaction-form-actions > #trans-save { flex: 1; font-size: .95rem; }
+}
 #trans-modal-overlay .chip { min-height: 34px; padding: 4px 9px; overflow-wrap: anywhere; text-align: left; }
 #trans-fields .category-chips { gap: 5px; }
 #field-months summary {

@@ -138,8 +138,13 @@
 <div id="trans-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trans-modal-title">
   <form class="modal-box" onsubmit="event.preventDefault(); saveTransactionForm()" novalidate>
     <div class="transaction-modal-heading">
-      <h3 id="trans-modal-title">Nova Transação</h3>
-      <p id="trans-period"></p>
+      <button type="button" class="transaction-mobile-back" onclick="closeTransactionModal()" aria-label="Voltar e cancelar lançamento">
+        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <div>
+        <h3 id="trans-modal-title" tabindex="-1">Novo lançamento</h3>
+        <p id="trans-period"></p>
+      </div>
     </div>
 
     <div id="trans-fields">
@@ -211,6 +216,10 @@
     </div>
 
     <div class="form-group" id="field-cat" style="display: none;">
+      <button type="button" id="trans-category-toggle" aria-controls="trans-category-content" aria-expanded="false" onclick="toggleTransactionCategory()">
+        Categoria <i class="fas fa-chevron-down" aria-hidden="true"></i>
+      </button>
+      <div id="trans-category-content">
       <label for="trans-cat">Categoria</label>
       <input
         type="text"
@@ -220,6 +229,7 @@
         style="border-bottom: 1px solid #334155; padding: 10px 0;"
       />
       <div id="category-chips-container" class="category-chips"></div>
+      </div>
     </div>
 
     <div class="form-group" id="field-paid" style="display: none; margin-bottom: 15px;">
@@ -261,10 +271,11 @@
       </div>
     </details>
 
+    <button type="button" id="trans-mobile-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
     </div>
     <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transaction-form-actions">
-      <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+      <button type="button" onclick="closeTransactionModal()" class="btn-cancel transaction-desktop-cancel">Cancelar</button>
       <button type="button" id="trans-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
       <button type="submit" id="trans-save" class="btn-save">Salvar</button>
     </div>
