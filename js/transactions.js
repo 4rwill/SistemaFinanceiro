@@ -131,7 +131,6 @@ function configureTransactionForm(type, id, preserveText = false) {
     if (period) period.textContent = `Período: ${m === 'marco' ? 'março' : m} de ${year}`;
     const another = document.getElementById('trans-save-another');
     if (another) another.hidden = id !== null;
-    document.getElementById('trans-mobile-save-another').hidden = id !== null;
 
     const recurrence = document.getElementById('field-months');
     recurrence.style.display = type === 'fixed' ? 'block' : 'none';

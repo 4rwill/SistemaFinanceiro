@@ -699,8 +699,7 @@ select option {
 #trans-modal-overlay #trans-save-another { border-color: transparent; background: transparent; }
 #trans-modal-overlay #trans-save-another:hover { background: #ffffff0b; }
 .transaction-mobile-back,
-#trans-category-toggle,
-#trans-mobile-save-another { display: none; }
+#trans-category-toggle { display: none; }
 
 @media (max-width: 768px) {
     #trans-modal-overlay .modal-box {
@@ -761,21 +760,19 @@ select option {
     #trans-category-toggle[aria-expanded="false"] + #trans-category-content { display: none; }
     #trans-category-toggle[aria-expanded="true"] i { rotate: 180deg; }
     #trans-category-content { margin-top: 12px; }
-    #trans-mobile-save-another:not([hidden]) {
-        display: block;
-        width: 100%;
-        border-color: transparent;
-        background: transparent;
-        color: var(--primary);
-        font-size: .875rem;
-    }
     #trans-modal-overlay .transaction-form-actions {
         flex: 0 0 auto;
+        flex-wrap: nowrap;
         padding: 8px 16px max(8px, env(safe-area-inset-bottom));
     }
     #trans-modal-overlay.keyboard-open .transaction-form-actions { padding-bottom: 8px; }
-    #trans-modal-overlay .transaction-form-actions > :is(.transaction-desktop-cancel, #trans-save-another) { display: none; }
-    #trans-modal-overlay .transaction-form-actions > #trans-save { flex: 1; font-size: .95rem; }
+    #trans-modal-overlay .transaction-form-actions > .transaction-desktop-cancel { display: none; }
+    #trans-modal-overlay #trans-save-another {
+        flex: 3 1 0;
+        border-color: var(--action-border);
+        color: var(--primary);
+    }
+    #trans-modal-overlay .transaction-form-actions > #trans-save { flex: 2 1 0; font-size: .95rem; }
 }
 #trans-modal-overlay .chip { min-height: 34px; padding: 4px 9px; overflow-wrap: anywhere; text-align: left; }
 #trans-fields .category-chips { gap: 5px; }
