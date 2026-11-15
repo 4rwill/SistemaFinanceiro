@@ -4,6 +4,7 @@ import { db, selectedYear, MONTHS } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
 import { cardInvoice } from './finance.js';
+import { isCalendarDay } from './due-dates.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
 // usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
@@ -18,6 +19,7 @@ export function openCardModal(id = null) {
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
+    document.getElementById('card-due-day').value = '';
     selectCardColor('#111');
     
     if (id) {
@@ -26,6 +28,7 @@ export function openCardModal(id = null) {
             document.getElementById('card-name').value = card.name;
             document.getElementById('card-limit').value = formatForInput(card.limit);
             document.getElementById('card-closing').value = card.closing;
+            document.getElementById('card-due-day').value = card.dueDay ?? '';
             let colorBtn = document.querySelector(`.color-opt[style*="${card.color}"]`);
             if (!colorBtn) { 
                 colorBtn = document.getElementById('custom-picker-btn'); 
@@ -61,19 +64,36 @@ export function selectCardColor(c, el) {
 export async function saveCardForm() {
     const name = document.getElementById('card-name').value.trim();
     const limit = parseCurrency(document.getElementById('card-limit').value);
-    const closing = document.getElementById('card-closing').value || 31;
+    const closingInput = document.getElementById('card-closing');
+    const dueInput = document.getElementById('card-due-day');
+    const closing = closingInput.value || 31;
+    const dueDay = dueInput.value;
     
     if (!name) {
         alert("O nome do cartão é obrigatório.");
         return;
     }
     
-    const cardData = { name, limit, closing, color: selectedCardColor };
+    for (const [input, value, label] of [[closingInput, closing, 'fechamento'], [dueInput, dueDay, 'vencimento']]) {
+        if (input.validity?.badInput || (value && !isCalendarDay(value))) {
+            alert(`Informe um dia de ${label} entre 1 e 31.`);
+            input.focus();
+            return;
+        }
+    }
+    if (!Number.isFinite(limit) || limit < 0) {
+        alert('Informe um limite válido.');
+        return;
+    }
+    const cardData = { name, limit, closing, color: selectedCardColor, ...(dueDay ? { dueDay: Number(dueDay) } : {}) };
     
     const result = await saveChanges(() => {
         if (currentCardId) {
             const idx = db.cards.findIndex(c => c.id === currentCardId);
-            if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData };
+            if (idx > -1) {
+                db.cards[idx] = { ...db.cards[idx], ...cardData };
+                if (!dueDay) delete db.cards[idx].dueDay;
+            }
         } else {
             db.cards.push({ id: 'card_' + Date.now(), ...cardData });
         }

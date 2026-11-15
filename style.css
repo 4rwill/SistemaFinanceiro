@@ -762,6 +762,7 @@ select option {
 .view-state p { margin: 0 0 12px; color: var(--text-muted); line-height: 1.5; }
 .view-state .btn-cancel { min-height: 44px; }
 .view-state-inline { margin: 12px 0; padding: 14px; }
+.transaction-due { display: block; margin-top: 4px; font-size: .75rem; }
 .first-steps-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .first-steps-link {
     min-height: 44px;
