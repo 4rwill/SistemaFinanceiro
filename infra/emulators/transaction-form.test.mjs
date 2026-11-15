@@ -86,7 +86,7 @@ assert.equal(document.activeElement, el('trans-desc'));
 assert.equal(el('trans-desc').getAttribute('aria-invalid'), 'true');
 assert.match(el('trans-desc-error').textContent, /descrição/);
 assert.match(el('trans-val-error').textContent, /maior que zero/);
-assert.equal(el('trans-feedback').dataset.state, 'error');
+assert.equal(el('trans-feedback').dataset.state, 'validation');
 el('trans-desc').value = 'Receita de teste';
 el('trans-desc').listeners.get('input')();
 assert.equal(el('trans-desc').getAttribute('aria-invalid'), undefined);
@@ -97,6 +97,8 @@ assert.equal(alerts.length, 0);
 
 // Latência: desabilita controles, protege contra clique duplo e não fecha o modal.
 el('trans-val').value = '100,00';
+el('trans-val').listeners.get('input')();
+assert.equal(el('trans-feedback').textContent, '');
 let resolve;
 write = () => new Promise(done => { resolve = done; });
 const first = form.saveTransactionForm();

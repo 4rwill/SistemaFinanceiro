@@ -2,10 +2,11 @@
 
 import { db, MONTHS } from './model.js';
 import { formatBRL } from './view.js';
+import { openDialog, closeDialog } from './modal.js';
 
 export function openSearchModal() {
-    document.getElementById('search-modal-overlay').classList.add('open');
-    document.getElementById('global-search-input').value = '';
+    const input = document.getElementById('global-search-input');
+    input.value = '';
 
     // Reseta o estado visual
     document.getElementById('search-results-container').innerHTML = `
@@ -15,12 +16,11 @@ export function openSearchModal() {
         </div>
     `;
 
-    // Foca automaticamente no campo de texto para o usuário já sair digitando
-    setTimeout(() => document.getElementById('global-search-input').focus(), 100);
+    openDialog(document.getElementById('search-modal-overlay'), input, closeSearchModal);
 }
 
 export function closeSearchModal() {
-    document.getElementById('search-modal-overlay').classList.remove('open');
+    closeDialog(document.getElementById('search-modal-overlay'));
 }
 
 export function performGlobalSearch() {

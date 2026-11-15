@@ -3,6 +3,7 @@
 import { db, selectedYear, MONTHS, getMonths } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { requestDeletion } from './deletion-controller.js';
+import { openDialog, closeDialog } from './modal.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
 import {
     isTransactionSaving, resetTransactionFeedback, validateTransaction,
@@ -13,7 +14,6 @@ let currentTransId = null;
 let currentTransType = null;
 let originalDesc = null;
 let typeTransition;
-let transactionTrigger;
 
 const isMobileTransaction = () => window.matchMedia?.('(max-width: 768px)')?.matches;
 
@@ -41,12 +41,14 @@ window.visualViewport?.addEventListener('scroll', fitTransactionModal);
 export function openTransactionModal(type, id = null) {
     if (isTransactionSaving()) return;
     const modal = document.getElementById('trans-modal-overlay');
-    if (!modal.classList.contains('open')) transactionTrigger = document.activeElement;
     typeTransition?.cancel();
     configureTransactionForm(type, id);
-    modal.classList.add('open');
+    const focus = document.getElementById(isMobileTransaction() ? 'trans-modal-title' : 'trans-desc');
+    openDialog(modal, focus, closeTransactionModal, () =>
+        document.getElementById(`row-${id}`)?.querySelector('[data-edit-transaction]') ||
+        document.querySelector(`#header-${type} [aria-controls="body-${type}"]`) ||
+        document.getElementById('page-title'));
     fitTransactionModal();
-    document.getElementById(isMobileTransaction() ? 'trans-modal-title' : 'trans-desc').focus({ preventScroll: true });
     document.getElementById('trans-fields').scrollTop = 0;
 }
 
@@ -207,9 +209,7 @@ export function toggleMethodStyle(radio) {
 export function closeTransactionModal() {
     if (isTransactionSaving()) return;
     typeTransition?.cancel();
-    document.getElementById('trans-modal-overlay').classList.remove('open');
-    transactionTrigger?.focus({ preventScroll: true });
-    transactionTrigger = null;
+    closeDialog(document.getElementById('trans-modal-overlay'));
 }
 
 export function toggleAllMonths() {
@@ -414,12 +414,15 @@ export async function delRow(month, type, idx) {
     requestDeletion(month, type, idx);
 }
 
-export async function toggleStatus(month, idx) {
+export async function toggleStatus(month, idx, button) {
+    const rowId = button?.closest('tr')?.id;
     const result = await saveChanges(() => {
         getMonths()[month].fixed[idx].paid = !getMonths()[month].fixed[idx].paid;
     });
     if (!result) return;
+    const restoreFocus = button && document.activeElement === button;
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+    if (restoreFocus) document.getElementById(rowId)?.querySelector('button.status-badge')?.focus({ preventScroll: true });
 }
 
 export async function markFixedPaid(year, month, id) {

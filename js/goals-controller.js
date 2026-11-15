@@ -3,21 +3,22 @@
 import { db } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
+import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
 let currentGoalId = null;
 let selectedGoalIcon = 'fa-bullseye';
 
 export function openGoalModal(id = null) {
     const modal = document.getElementById('goal-modal-overlay');
+    clearFormError(modal);
     document.getElementById('goal-name').value = '';
     document.getElementById('goal-target').value = '';
     document.getElementById('goal-current').value = '';
     document.getElementById('goal-date').value = '';
     selectedGoalIcon = 'fa-bullseye';
     
-    document.querySelectorAll('#goal-modal-overlay .icon-option').forEach(e => e.classList.remove('active'));
     const firstIcon = document.querySelector('#goal-modal-overlay .icon-option');
-    if (firstIcon) firstIcon.classList.add('active');
+    if (firstIcon) selectIcon(firstIcon, selectedGoalIcon);
     
     currentGoalId = id;
     
@@ -30,40 +31,45 @@ export function openGoalModal(id = null) {
             document.getElementById('goal-current').value = formatForInput(g.current);
             document.getElementById('goal-date').value = g.date || '';
             if (g.icon) {
+                const option = [...modal.querySelectorAll('.icon-option')].find(item => item.dataset.icon === g.icon);
                 selectedGoalIcon = g.icon;
-                document.querySelectorAll('#goal-modal-overlay .icon-option').forEach(e => {
-                    e.classList.remove('active');
-                    if (e.innerHTML.includes(g.icon)) e.classList.add('active');
-                });
+                if (option) selectIcon(option, g.icon);
             }
         }
     } else { 
         document.getElementById('modal-title').innerText = "Nova Meta"; 
     }
     
-    modal.classList.add('open');
+    const fields = modal.querySelector('.dialog-fields');
+    if (fields) fields.scrollTop = 0;
+    openDialog(modal, document.getElementById('modal-title'), closeGoalModal,
+        () => document.getElementById('page-title'));
 }
 
 export function closeGoalModal() { 
-    document.getElementById('goal-modal-overlay').classList.remove('open'); 
+    closeDialog(document.getElementById('goal-modal-overlay'));
 }
 
 export function selectIcon(el, icon) { 
     selectedGoalIcon = icon; 
-    document.querySelectorAll('#goal-modal-overlay .icon-option').forEach(e => e.classList.remove('active')); 
-    el.classList.add('active'); 
+    document.querySelectorAll('#goal-modal-overlay .icon-option').forEach(option => {
+        option.classList.toggle('active', option === el);
+        option.setAttribute('aria-pressed', String(option === el));
+    });
 }
 
 export async function saveGoalForm() {
-    const name = document.getElementById('goal-name').value.trim();
-    const target = parseCurrency(document.getElementById('goal-target').value);
+    const modal = document.getElementById('goal-modal-overlay');
+    const nameInput = document.getElementById('goal-name');
+    const targetInput = document.getElementById('goal-target');
+    const name = nameInput.value.trim();
+    const target = parseCurrency(targetInput.value);
     const current = parseCurrency(document.getElementById('goal-current').value);
     const date = document.getElementById('goal-date').value;
     
-    if (!name || target <= 0) { 
-        alert("Preencha corretamente o nome e o valor alvo da meta."); 
-        return; 
-    }
+    clearFormError(modal);
+    if (!name) return showFormError(modal, 'Informe o nome do objetivo.', nameInput);
+    if (!Number.isFinite(target) || target <= 0) return showFormError(modal, 'Informe um valor alvo maior que zero.', targetInput);
     
     const newGoal = { id: currentGoalId || Date.now(), name, target, current, date, icon: selectedGoalIcon };
     
@@ -75,10 +81,10 @@ export async function saveGoalForm() {
             db.goals.push(newGoal);
         }
 
-    });
+    }, { onError: message => showFormError(modal, message) });
     if (!result) return;
-    closeGoalModal();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+    closeGoalModal();
 }
 
 export async function deleteGoal(id) { 

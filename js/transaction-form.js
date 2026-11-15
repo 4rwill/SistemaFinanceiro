@@ -36,7 +36,14 @@ export function resetTransactionFeedback() {
     clearFieldError(id);
     const field = document.getElementById(id);
     if (field && !boundFields.has(field)) {
-      field.addEventListener('input', () => clearFieldError(id));
+      field.addEventListener('input', () => {
+        clearFieldError(id);
+        const feedback = document.getElementById('trans-feedback');
+        if (feedback?.dataset.state === 'validation' &&
+            !fieldIds.some(fieldId => document.getElementById(fieldId)?.getAttribute('aria-invalid') === 'true')) {
+          showTransactionFeedback();
+        }
+      });
       boundFields.add(field);
     }
   });
@@ -62,7 +69,7 @@ export function validateTransaction({ description, value, type, dueDay }) {
     document.getElementById(`${id}-error`).textContent = message;
   });
   if (errors.length) {
-    showTransactionFeedback('Confira os campos indicados para continuar.', 'error');
+    showTransactionFeedback('Confira os campos indicados para continuar.', 'validation');
     document.getElementById(errors[0][0]).focus();
     return false;
   }
@@ -79,6 +86,7 @@ export function beginTransactionSave() {
   };
   pending = operation;
   operation.controls.forEach(([control]) => { control.disabled = true; });
+  document.getElementById('trans-modal-title').focus({ preventScroll: true });
   // O status fica fora desta região ocupada para anunciar "Salvando" imediatamente.
   operation.fields.setAttribute('aria-busy', 'true');
   button.textContent = 'Salvando…';
