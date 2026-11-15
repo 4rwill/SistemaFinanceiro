@@ -5,6 +5,7 @@ import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency, formatBRL } from './view.js';
 import { cardInvoiceBalance } from './finance.js';
 import { isCalendarDay } from './due-dates.js';
+import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
 // usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
@@ -20,6 +21,8 @@ export function openCardModal(id = null) {
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
     document.getElementById('card-due-day').value = '';
+    clearFormError(modal);
+    document.getElementById('card-dialog-title').textContent = id ? 'Editar cartão' : 'Novo cartão de crédito';
     selectCardColor('#111');
     
     if (id) {
@@ -29,7 +32,7 @@ export function openCardModal(id = null) {
             document.getElementById('card-limit').value = formatForInput(card.limit);
             document.getElementById('card-closing').value = card.closing;
             document.getElementById('card-due-day').value = card.dueDay ?? '';
-            let colorBtn = document.querySelector(`.color-opt[style*="${card.color}"]`);
+            let colorBtn = [...document.querySelectorAll('.color-opt')].find(button => button.dataset.color === card.color);
             if (!colorBtn) { 
                 colorBtn = document.getElementById('custom-picker-btn'); 
                 colorBtn.querySelector('input').value = card.color; 
@@ -38,18 +41,23 @@ export function openCardModal(id = null) {
         }
     }
     
-    modal.classList.add('open');
+    const fields = modal.querySelector('.dialog-fields');
+    if (fields) fields.scrollTop = 0;
+    openDialog(modal, document.getElementById('card-dialog-title'), closeCardModal,
+        () => document.getElementById('page-title'));
 }
 
 export function closeCardModal() { 
-    document.getElementById('card-modal-overlay').classList.remove('open'); 
+    closeDialog(document.getElementById('card-modal-overlay'));
 }
 
 export function selectCardColor(c, el) {
     selectedCardColor = c;
+    el ||= document.querySelector(`.color-opt[data-color="${c}"]`);
     document.querySelectorAll('.color-opt').forEach(el => { 
         el.style.border = '2px solid transparent'; 
         el.style.transform = 'scale(1)'; 
+        el.setAttribute('aria-pressed', 'false');
     });
     document.querySelectorAll('.color-picker-wrapper').forEach(el => { 
         el.style.border = '2px solid transparent'; 
@@ -58,31 +66,35 @@ export function selectCardColor(c, el) {
     if (el) { 
         el.style.border = '2px solid white'; 
         el.style.transform = 'scale(1.1)'; 
+        if (el.matches('button')) el.setAttribute('aria-pressed', 'true');
     }
 }
 
 export async function saveCardForm() {
-    const name = document.getElementById('card-name').value.trim();
-    const limit = parseCurrency(document.getElementById('card-limit').value);
+    const modal = document.getElementById('card-modal-overlay');
+    const nameInput = document.getElementById('card-name');
+    const limitInput = document.getElementById('card-limit');
+    const name = nameInput.value.trim();
+    const limit = parseCurrency(limitInput.value);
     const closingInput = document.getElementById('card-closing');
     const dueInput = document.getElementById('card-due-day');
     const closing = closingInput.value || 31;
     const dueDay = dueInput.value;
     
+    clearFormError(modal);
     if (!name) {
-        alert("O nome do cartão é obrigatório.");
+        showFormError(modal, 'Informe o nome do cartão.', nameInput);
         return;
     }
     
     for (const [input, value, label] of [[closingInput, closing, 'fechamento'], [dueInput, dueDay, 'vencimento']]) {
         if (input.validity?.badInput || (value && !isCalendarDay(value))) {
-            alert(`Informe um dia de ${label} entre 1 e 31.`);
-            input.focus();
+            showFormError(modal, `Informe um dia de ${label} entre 1 e 31.`, input);
             return;
         }
     }
     if (!Number.isFinite(limit) || limit < 0) {
-        alert('Informe um limite válido.');
+        showFormError(modal, 'Informe um limite válido.', limitInput);
         return;
     }
     const cardData = { name, limit, closing, color: selectedCardColor, ...(dueDay ? { dueDay: Number(dueDay) } : {}) };
@@ -98,10 +110,10 @@ export async function saveCardForm() {
             db.cards.push({ id: 'card_' + Date.now(), ...cardData });
         }
 
-    });
+    }, { onError: message => showFormError(modal, message) });
     if (!result) return;
-    closeCardModal();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+    closeCardModal();
 }
 
 export async function deleteCard(id) {

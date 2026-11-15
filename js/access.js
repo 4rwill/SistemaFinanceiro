@@ -1,5 +1,6 @@
 import { activationService } from './activation-service.js';
 import { renderSales } from './sales-panel.js';
+import { closeDialog } from './modal.js';
 import { startAuthObserver, setSessionAccess, resetMemory, beginDemo } from './model.js';
 const F = window.SIP_FIREBASE;
 const root = document.getElementById('access-root');
@@ -58,7 +59,7 @@ function sales() {
   const phone = F.settings.salesWhatsApp;
   return /^\d{10,15}$/.test(phone) ? `<a class="primary" target="_blank" rel="noopener" href="https://wa.me/${phone}?text=${encodeURIComponent(F.settings.salesMessage)}">Falar com o vendedor</a>` : '<p>Contato de vendas em configuração. Fale com a pessoa que lhe apresentou o sistema.</p>';
 }
-function guard() { document.body.dataset.access='gate'; setSessionAccess(false); document.querySelectorAll('.modal-overlay').forEach(e=>e.classList.remove('open')); }
+function guard() { document.body.dataset.access='gate'; setSessionAccess(false); document.querySelectorAll('.modal-overlay').forEach(e=>closeDialog(e, false)); }
 function clearTools() { document.querySelectorAll('.session-actions').forEach(el=>el.remove()); }
 function tools(demo = false) {
   clearTools();

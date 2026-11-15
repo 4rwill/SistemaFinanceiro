@@ -3,6 +3,7 @@ import { monthlySummary } from './finance.js';
 
 import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
 import { saveChanges } from './save-controller.js';
+import { openDialog, closeDialog } from './modal.js';
 import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
@@ -246,10 +247,14 @@ export function updateCalculations() {
 export function toggleMobileMenu() {
     const menu = document.getElementById('mobile-menu-overlay');
     if (menu.classList.contains('open')) closeMobileMenu();
-    else menu.classList.add('open');
+    else {
+        document.getElementById('mobile-menu-toggle').setAttribute('aria-expanded', 'true');
+        openDialog(menu, document.getElementById('mobile-menu-title'), closeMobileMenu);
+    }
 }
 export function closeMobileMenu() { 
-    document.getElementById('mobile-menu-overlay').classList.remove('open'); 
+    document.getElementById('mobile-menu-toggle').setAttribute('aria-expanded', 'false');
+    closeDialog(document.getElementById('mobile-menu-overlay'));
 }
 
 // --- LÓGICA DE UI (EXPANDIR/MINIMIZAR) ---
@@ -270,12 +275,16 @@ export function toggleSectionBody(type, btn) {
         const chartBtn = document.querySelector(`#header-${type} .btn-small-action[onclick*="toggleSectionChart"]`);
         if (chartBtn) {
             chartBtn.classList.remove('active');
+            chartBtn.setAttribute('aria-expanded', 'false');
         }
     } else {
         body.classList.add('open');
         icon.className = 'fas fa-chevron-up';
         btn.classList.add('active');
     }
+    const expanded = body.classList.contains('open');
+    body.inert = !expanded;
+    btn.setAttribute('aria-expanded', String(expanded));
 }
 
 export function toggleSectionChart(type, btn) {
@@ -294,6 +303,7 @@ export function toggleSectionChart(type, btn) {
         btn.classList.add('active');
         renderSectionChart(type);
     }
+    btn.setAttribute('aria-expanded', String(chartArea.classList.contains('show')));
 }
 
 // --- CONTROLE DA LEGENDA CUSTOMIZADA ---

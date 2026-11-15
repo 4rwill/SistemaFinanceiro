@@ -1,5 +1,6 @@
 import { selectedYear, getSessionRevision, onSessionChange } from './model.js';
 import { captureDeletion, deleteTransaction, restoreTransaction } from './deletion-service.js';
+import { openDialog, closeDialog } from './modal.js';
 
 let confirmation = null, undo = null, busy = false, timer;
 const el = id => document.getElementById(id);
@@ -9,18 +10,17 @@ function focusBack(target) {
   const samePeriod = selectedYear === target.year && el('month-select')?.value === target.month;
   const row = samePeriod ? el(`row-${target.item.id}`) : null;
   const fallback = document.querySelector(`#header-${target.type} button`);
-  const destination = row?.querySelector('button') || fallback;
+  const destination = row?.querySelector('[data-edit-transaction]') || fallback;
   if (destination?.getClientRects?.().length) destination.focus();
   else el('btn-privacy-toggle')?.focus();
 }
-function closeDialog(restoreFocus = true) {
+function closeDeletionDialog(restoreFocus = true) {
   const target = confirmation;
-  el('delete-modal-overlay')?.classList.remove('open');
+  closeDialog(el('delete-modal-overlay'), restoreFocus);
   confirmation = null;
   if (undo && el('delete-undo')) el('delete-undo').hidden = false;
   if (restoreFocus && target) {
-    if (target.opener?.isConnected) target.opener.focus();
-    else focusBack(target);
+    if (!target.opener?.isConnected) focusBack(target);
   }
 }
 function clearUndo() {
@@ -30,7 +30,7 @@ function clearUndo() {
   text('delete-undo-message', '');
 }
 onSessionChange(() => {
-  closeDialog(false); clearUndo(); busy = false;
+  closeDeletionDialog(false); clearUndo(); busy = false;
 });
 function tick() {
   if (!undo) return;
@@ -56,18 +56,9 @@ export function requestDeletion(month, type, index) {
   const modal = el('delete-modal-overlay');
   el('delete-confirm').disabled = false; el('delete-cancel').disabled = false;
   el('delete-confirm').onclick = confirmDeletion;
-  el('delete-cancel').onclick = () => { if (!busy) closeDialog(); };
-  modal.onkeydown = event => {
-    if (event.key === 'Escape') { event.preventDefault(); if (!busy) closeDialog(); }
-    if (event.key === 'Tab') {
-      const buttons = [...modal.querySelectorAll('button')].filter(button => !button.disabled);
-      const first = buttons[0], last = buttons.at(-1);
-      if (!first) { event.preventDefault(); return; }
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-  };
-  modal.classList.add('open'); el('delete-cancel').focus();
+  const dismiss = () => { if (!busy) closeDeletionDialog(); };
+  el('delete-cancel').onclick = dismiss;
+  openDialog(modal, el('delete-cancel'), dismiss);
 }
 
 export async function confirmDeletion() {
@@ -82,7 +73,7 @@ export async function confirmDeletion() {
     if (target.revision !== getSessionRevision()) return;
     clearUndo();
     undo = { ...target, expires: Date.now() + 15000 };
-    closeDialog(false); refresh(); focusBack(target);
+    closeDeletionDialog(false); refresh(); focusBack(target);
     text('delete-undo-message', result.storage === 'memory' ? 'Lançamento excluído na demonstração.' : 'Lançamento excluído.');
     el('delete-undo').hidden = false;
     el('delete-undo-button').disabled = false;

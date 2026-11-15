@@ -20,7 +20,7 @@ function transactionPage(items, month, type, viewState, tbody) {
   let state=transactionPages.get(type);
   if(!state||state.key!==key)state={key,page:1};
   const result=paginate(items,state.page);
-  Object.assign(state,{page:result.page,items,month,viewState});transactionPages.set(type,state);
+  transactionPages.set(type,state);
   let controls=document.getElementById(`pagination-${type}`);
   if(!controls){controls=document.createElement('nav');controls.id=`pagination-${type}`;controls.className='transaction-pagination';tbody.closest('.table-container').after(controls);}
   const sectionName={fixed:'despesas fixas',variable:'gastos variáveis',income:'entradas'}[type];
@@ -28,9 +28,11 @@ function transactionPage(items, month, type, viewState, tbody) {
   controls.innerHTML=`<span class="pagination-count" aria-live="polite"><strong>${result.start}–${result.end}</strong> de ${result.total} registros</span><div class="pagination-navigation"><button type="button" data-page-direction="-1" ${result.page===1?'disabled':''} aria-label="Página anterior de ${sectionName}"><i class="fas fa-chevron-left" aria-hidden="true"></i><span>Anterior</span></button><span class="pagination-current">Página <strong>${result.page}</strong> de ${result.pages}</span><button type="button" data-page-direction="1" ${result.page===result.pages?'disabled':''} aria-label="Próxima página de ${sectionName}"><span>Próxima</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>`;
   controls.hidden=result.total===0;
   controls.querySelectorAll('button').forEach(button=>button.onclick=()=>{
-    state.page+=Number(button.dataset.pageDirection);renderTableRows(month,type,viewState);
+    state.page=result.page+Number(button.dataset.pageDirection);renderTableRows(month,type,viewState);
     const nextControls=document.getElementById(`pagination-${type}`);
-    nextControls.querySelector(`button[data-page-direction="${button.dataset.pageDirection}"]:not(:disabled)`)?.focus({preventScroll:true});
+    const nextButton = nextControls.querySelector(`button[data-page-direction="${button.dataset.pageDirection}"]:not(:disabled)`)
+      || nextControls.querySelector('button:not(:disabled)');
+    nextButton?.focus({preventScroll:true});
   });
   return result.items;
 }
@@ -194,7 +196,9 @@ export function updateSortIcons(activeCol, isAsc) {
 
   const colMap = { date: 0, desc: 1, cat: 2, val: 3 };
   const ths = document.querySelectorAll('#table-variable th');
+  ths.forEach(th => th.removeAttribute('aria-sort'));
   if (ths[colMap[activeCol]]) {
+    ths[colMap[activeCol]].setAttribute('aria-sort', isAsc ? 'ascending' : 'descending');
     const icon = ths[colMap[activeCol]].querySelector('.sort-icon');
     if (icon) {
       icon.className = isAsc ? 'fas fa-sort-up sort-icon' : 'fas fa-sort-down sort-icon';
@@ -214,11 +218,6 @@ export function updateSortIcons(activeCol, isAsc) {
 export function scrollToAndHighlight(id, type, opts = {}) {
   const { ensureSectionOpen } = opts;
   if (typeof ensureSectionOpen === 'function') ensureSectionOpen(type);
-  const pagination=transactionPages.get(type);
-  if(pagination){
-    const index=pagination.items.findIndex(item=>item.id===id);
-    if(index>=0){pagination.page=Math.floor(index/PAGE_SIZE)+1;renderTableRows(pagination.month,type,pagination.viewState);}
-  }
 
   setTimeout(() => {
     const row = document.getElementById(`row-${id}`);
@@ -315,12 +314,13 @@ function renderPaymentAgenda() {
   list.querySelectorAll('[data-agenda-index]').forEach(button => {
     const { type, year, month, id } = items[Number(button.dataset.agendaIndex)];
     button.onclick = async () => {
-      button.disabled = true;
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      button.setAttribute('aria-disabled', 'true');
       try {
         if (type === 'invoice') await window.payInvoiceForPeriod(id, year, month);
         else await window.markFixedPaid(year, month, id);
       } finally {
-        button.disabled = false;
+        button.removeAttribute('aria-disabled');
       }
     };
   });
@@ -551,17 +551,17 @@ export function renderTableRows(month, type, viewState = {}) {
 
       tr.innerHTML = `
                 <td>
-                    <div class="status-badge ${item.paid ? 'status-paid' : 'status-pending'}" onclick="toggleStatus('${month}', ${realIndex})">
+                    <button type="button" aria-label="${escapeHTML(item.desc || 'Despesa')} paga" aria-pressed="${Boolean(item.paid)}" class="status-badge ${item.paid ? 'status-paid' : 'status-pending'}" onclick="toggleStatus('${month}', ${realIndex}, this)">
                         <i class="fas ${item.paid ? 'fa-check' : 'fa-clock'}"></i> ${item.paid ? 'PAGO' : 'PEND'}
-                    </div>
+                    </button>
                 </td>
                 <td>${escapeHTML(item.desc)}${dueDateLabel(dueDateInMonth(selectedYear, MONTHS.indexOf(month), item.dueDay))}</td>
                 <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -609,8 +609,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -632,8 +632,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td style="color:var(--success)">${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -767,20 +767,23 @@ export function renderCategoryChips(currentValue = null) {
     chip.type = 'button';
     chip.className = 'chip';
     if (currentValue === cat.name) chip.classList.add('active');
+    chip.setAttribute('aria-pressed', String(currentValue === cat.name));
     chip.innerHTML = `<i class="fas ${cat.icon}" aria-hidden="true"></i> ${escapeHTML(cat.name)}`;
     chip.onclick = () => {
       input.value = cat.name;
-      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
+      container.querySelectorAll('.chip').forEach(option => {
+        option.classList.toggle('active', option === chip);
+        option.setAttribute('aria-pressed', String(option === chip));
+      });
     };
     container.appendChild(chip);
   });
-  input.onkeyup = function () {
+  input.oninput = function () {
     const val = this.value;
-    const chips = document.querySelectorAll('.chip');
-    chips.forEach((c) => {
-      c.classList.remove('active');
-      if (c.innerText.trim() === val) c.classList.add('active');
+    container.querySelectorAll('.chip').forEach(chip => {
+      const selected = chip.innerText.trim() === val;
+      chip.classList.toggle('active', selected);
+      chip.setAttribute('aria-pressed', String(selected));
     });
   };
 }

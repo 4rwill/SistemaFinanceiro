@@ -18,6 +18,7 @@ class Element {
   removeAttribute(name) { this.attributes.delete(name); }
   getAttribute(name) { return this.attributes.get(name); }
   addEventListener() {}
+  querySelector() { return null; }
   querySelectorAll() { return []; }
   focus() {}
   classList = {
@@ -218,6 +219,7 @@ element('card-closing').value = '25';
 element('card-due-day').value = '32';
 await cards.saveCardForm();
 assert.equal(model.db.cards.length, 0);
+assert.equal(element('card-due-day').getAttribute('aria-invalid'), 'true');
 element('card-due-day').value = '5';
 writeError = Error('Falha simulada');
 await cards.saveCardForm();

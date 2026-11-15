@@ -14,7 +14,7 @@ class Element {
 }
 const nodes = new Map();
 const el = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
-globalThis.document = { getElementById: el, querySelector: () => el('fallback'), activeElement: el('opener') };
+globalThis.document = { getElementById: el, querySelector: () => el('fallback'), querySelectorAll: () => [], activeElement: el('opener') };
 const model = await import('../../js/model.js');
 const service = await import('../../js/deletion-service.js');
 const ui = await import('../../js/deletion-controller.js');
