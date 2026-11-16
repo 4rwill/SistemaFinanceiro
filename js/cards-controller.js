@@ -5,6 +5,7 @@ import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
 import { formatBRL, isPrivacyMode, showEditPrivacyNotice } from './privacy.js';
 import { cardInvoiceBalance } from './finance.js';
+import { selectInvoiceCard } from './invoice-view.js';
 import { isCalendarDay } from './due-dates.js';
 import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
@@ -109,6 +110,7 @@ export async function saveCardForm() {
         return;
     }
     const cardData = { name, limit, closing, color: selectedCardColor, ...(dueDay ? { dueDay: Number(dueDay) } : {}) };
+    const newCardId = currentCardId ? null : 'card_' + Date.now();
     
     const result = await saveChanges(() => {
         if (currentCardId) {
@@ -118,11 +120,12 @@ export async function saveCardForm() {
                 if (!dueDay) delete db.cards[idx].dueDay;
             }
         } else {
-            db.cards.push({ id: 'card_' + Date.now(), ...cardData });
+            db.cards.push({ id: newCardId, ...cardData });
         }
 
     }, { onError: message => showFormError(modal, message) });
     if (!result) return;
+    if (newCardId) selectInvoiceCard(newCardId);
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     closeCardModal();
 }

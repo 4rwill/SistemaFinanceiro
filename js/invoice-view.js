@@ -6,29 +6,22 @@ import { paginate } from './pagination.js';
 import { escapeHTML } from './view.js';
 
 let selectedCardId = null;
+let activeTab = 'current';
+let cardPositionOpen = false;
 let purchasePeriod;
 const purchaseStates = new Map();
 const periodLabel = (year, month) => `${MONTHS[month].replace('marco', 'março')} de ${year}`;
 
 export function resetInvoiceDetails() {
   selectedCardId = null;
+  activeTab = 'current';
+  cardPositionOpen = false;
   purchasePeriod = undefined;
   purchaseStates.clear();
 }
 
-export function openInvoiceDetails(cardId) {
+export function selectInvoiceCard(cardId) {
   selectedCardId = cardId;
-  window.refreshActiveViews();
-  document.getElementById('invoice-title')?.focus();
-}
-
-function closeInvoiceDetails() {
-  const cardId = selectedCardId;
-  resetInvoiceDetails();
-  window.refreshActiveViews();
-  const trigger = [...document.querySelectorAll('[data-invoice-card]')]
-    .find(button => button.dataset.invoiceCard === String(cardId));
-  (trigger || document.getElementById('page-title'))?.focus();
 }
 
 function purchaseDescription(item) {
@@ -58,7 +51,7 @@ const normalizedSearch = value => value.normalize('NFD').replace(/[\u0300-\u036f
 const countLabel = count => `${count} ${count === 1 ? 'compra' : 'compras'}`;
 
 function purchaseSection({ key, title, rows, empty, note }) {
-  const state = purchaseStates.get(key) || { open: key === 'current', query: '', category: '', page: 1 };
+  const state = purchaseStates.get(key) || { open: key !== 'undated', query: '', category: '', page: 1 };
   purchaseStates.set(key, state);
   const categories = [...new Set(rows.map(({ item }) => purchaseCategory(item)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return `<details id="invoice-purchases-${key}" class="invoice-section invoice-purchases" ${state.open ? 'open' : ''}>
@@ -160,37 +153,55 @@ function invoiceSection(title, rows, note) {
 
 export function renderInvoiceDetails() {
   const panel = document.getElementById('invoice-details');
-  if (!panel) return false;
-  const card = db.cards?.find(item => item.id === selectedCardId);
+  if (!panel) return;
+  const cards = db.cards || [];
+  const card = cards.find(item => item.id === selectedCardId) || cards[0];
   const content = document.getElementById('invoice-content');
+  const totals = document.getElementById('invoice-totals');
+  const picker = document.getElementById('invoice-card-picker');
+  const cardSelect = document.getElementById('invoice-card-select');
   panel.hidden = !card;
-  document.getElementById('cards-overview').hidden = Boolean(card);
+  document.getElementById('invoice-empty').hidden = Boolean(card);
+  picker.hidden = cards.length < 2;
   if (!card) {
     resetInvoiceDetails();
-    content.innerHTML = '';
-    return false;
+    content.replaceChildren();
+    totals.replaceChildren();
+    cardSelect.replaceChildren();
+    return;
   }
+  selectInvoiceCard(card.id);
+  cardSelect.replaceChildren(...cards.map(item => new Option(item.name, String(item.id), false, item === card)));
+  cardSelect.onchange = () => {
+    const selection = cards[cardSelect.selectedIndex];
+    if (!selection) return;
+    selectInvoiceCard(selection.id);
+    renderInvoiceDetails();
+  };
 
   const year = selectedYear;
   const month = MONTHS.indexOf(document.getElementById('month-select').value);
-  const period = `${year}:${month}`;
+  const period = JSON.stringify([card.id, year, month]);
   if (period !== purchasePeriod) purchaseStates.clear();
   purchasePeriod = period;
   const details = cardInvoiceDetails(db, card, year, month);
   const due = cardInvoiceDueDate(card, year, month);
   const title = document.getElementById('invoice-title');
-  title.textContent = card.name;
+  title.textContent = `Fatura de ${periodLabel(year, month)}`;
+  const cardName = document.getElementById('invoice-card-name');
+  cardName.textContent = card.name;
+  cardName.hidden = !picker.hidden;
   const cardHeading = document.getElementById('invoice-card-heading');
-  cardHeading.style.setProperty('--invoice-card-color', CSS.supports('color', card.color) ? card.color : 'var(--primary)');
-  document.getElementById('invoice-back').onclick = closeInvoiceDetails;
-  document.getElementById('invoice-period-label').textContent = `Fatura de ${periodLabel(year, month)}`;
-  document.getElementById('invoice-cycle').textContent =
-    `${formatDueDate(details.cycleStartDate)} a ${formatDueDate(details.closingDate)}`;
-  const dueField = document.getElementById('invoice-due');
-  dueField.hidden = !due;
-  const dueTime = dueField.querySelector('time');
-  dueTime.dateTime = due || '';
-  dueTime.textContent = formatDueDate(due);
+  const color = CSS.supports('color', card.color) ? card.color : 'var(--primary)';
+  cardHeading.style.setProperty('--invoice-card-color', color);
+  picker.style.setProperty('--invoice-card-color', color);
+  document.getElementById('invoice-edit-card').onclick = () => window.openCardModal(card.id);
+  document.getElementById('invoice-delete-card').onclick = async () => {
+    await window.deleteCard(card.id);
+    if (!db.cards.some(item => item.id === card.id)) {
+      (picker.hidden ? document.getElementById('invoice-add-card') : cardSelect).focus();
+    }
+  };
 
   const payments = details.paymentRows.map(({ item, year, month }) =>
     paymentRow(item, year, month, item.invoicePayment ? 'Vinculado a esta fatura' : 'Registro legado identificado'));
@@ -203,39 +214,71 @@ export function renderInvoiceDetails() {
     note: 'Estas compras têm data ausente ou incompatível com o mês registrado. Elas entram na dívida acumulada do cartão, fora do saldo da fatura.' };
   const status = details.total > 0 ? 'Em aberto' : details.purchaseRows.length && details.payments > 0 ? 'Quitada' : 'Sem saldo a pagar';
   const payHadFocus = document.activeElement?.id === 'invoice-pay';
-  content.innerHTML = `
-    <div class="invoice-section invoice-summary">
-      <dl>
-        <div><dt>Total de compras</dt><dd>${formatBRL(details.purchases)}</dd></div>
-        <div><dt>Pagamentos registrados</dt><dd>${formatBRL(details.payments)}</dd></div>
-        <div class="invoice-remaining"><dt>Saldo da fatura</dt><dd>${formatBRL(details.total)}</dd></div>
-      </dl>
-      <div class="invoice-actions">
-        <p role="status">${status}</p>
-        ${details.total > 0 ? '<button type="button" id="invoice-pay" class="btn-save">Pagar fatura</button>' : ''}
+  totals.innerHTML = `
+    <div class="invoice-actions">
+      <div class="invoice-remaining">
+        <span>Saldo a pagar</span>
+        <strong>${formatBRL(details.total)}</strong>
+        <small role="status">${details.total > 0 && due ? `Vence em <time datetime="${due}">${formatDueDate(due)}</time>` : status}</small>
       </div>
+      ${details.total > 0 ? '<button type="button" id="invoice-pay" class="btn-save"><i class="fas fa-wallet" aria-hidden="true"></i> Pagar fatura</button>' : ''}
     </div>
-    <div class="invoice-section invoice-card-balance">
-      <h3>Posição do cartão</h3>
+    <dl class="invoice-summary-totals">
+      <div><dt>Total de compras</dt><dd>${formatBRL(details.purchases)}</dd></div>
+      <div><dt>Já pago</dt><dd>${formatBRL(details.payments)}</dd></div>
+    </dl>`;
+
+  content.innerHTML = `
+    <div id="invoice-panel-current" role="tabpanel" tabindex="0" aria-labelledby="invoice-tab-current">
+      ${purchaseSection(currentPurchases)}
+      ${undatedPurchases.rows.length ? purchaseSection(undatedPurchases) : ''}
+    </div>
+    <div id="invoice-panel-payments" role="tabpanel" tabindex="0" aria-labelledby="invoice-tab-payments">
+      ${invoiceSection('Pagamentos desta fatura', payments, payments.length ? '' : 'Nenhum pagamento associado a este ciclo.')}
+      ${details.unlinkedPayments.length ? invoiceSection('Pagamentos sem associação', details.unlinkedPayments.map(item =>
+        paymentRow(item, year, month, 'Cartão não identificado')),
+        'Há registros deste mês sem vínculo confiável. Eles permanecem como saídas de caixa. Confira os lançamentos antes de quitar a fatura.') : ''}
+    </div>
+    <div id="invoice-panel-next" role="tabpanel" tabindex="0" aria-labelledby="invoice-tab-next">${purchaseSection(nextPurchases)}</div>
+    <details class="invoice-section invoice-card-balance" ${cardPositionOpen ? 'open' : ''}>
+      <summary>Limite e ciclo do cartão</summary>
       <dl>
         <div><dt>Dívida total do cartão</dt><dd>${formatBRL(details.debt)}</dd></div>
         <div><dt>Limite disponível</dt><dd>${formatBRL(details.available)}</dd></div>
+        <div><dt>Ciclo de compras</dt><dd>${formatDueDate(details.cycleStartDate)} a ${formatDueDate(details.closingDate)}</dd></div>
+        ${due ? `<div><dt>Vencimento</dt><dd><time datetime="${due}">${formatDueDate(due)}</time></dd></div>` : ''}
       </dl>
       <p>Posição até o fim de ${periodLabel(year, month)}. Inclui compras já lançadas para ciclos seguintes.</p>
-    </div>
-    ${purchaseSection(currentPurchases)}
-    ${invoiceSection('Pagamentos desta fatura', payments, payments.length ? '' : 'Nenhum pagamento associado a este ciclo.')}
-    ${purchaseSection(nextPurchases)}
-    ${undatedPurchases.rows.length ? purchaseSection(undatedPurchases) : ''}
-    ${details.unlinkedPayments.length ? invoiceSection('Pagamentos sem associação', details.unlinkedPayments.map(item =>
-      paymentRow(item, year, month, 'Cartão não identificado')),
-      'Há registros deste mês sem vínculo confiável. Eles permanecem como saídas de caixa. Confira os lançamentos antes de quitar a fatura.') : ''}`;
+    </details>`;
 
   bindPurchaseSection(currentPurchases);
   bindPurchaseSection(nextPurchases);
   if (undatedPurchases.rows.length) bindPurchaseSection(undatedPurchases);
+  const position = content.querySelector('.invoice-card-balance');
+  position.ontoggle = () => { cardPositionOpen = position.open; };
+  const tabs = [...panel.querySelectorAll('[data-invoice-tab]')];
+  function selectTab(tab) {
+    activeTab = tab;
+    tabs.forEach(button => {
+      const selected = button.dataset.invoiceTab === activeTab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+    });
+  }
+  tabs.forEach((button, index) => {
+    button.onclick = () => selectTab(button.dataset.invoiceTab);
+    button.onkeydown = event => {
+      const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+        Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      tabs[next].click();
+      tabs[next].focus();
+    };
+  });
+  selectTab(activeTab);
   const pay = document.getElementById('invoice-pay');
   if (pay) pay.onclick = () => window.payInvoiceForPeriod(card.id, year, month);
   if (payHadFocus) (pay || title).focus({ preventScroll: true });
-  return true;
 }
