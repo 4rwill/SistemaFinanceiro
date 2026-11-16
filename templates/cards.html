@@ -1,12 +1,36 @@
-<div class="panel-header" style="margin-bottom: 20px; border-bottom: none;">
-  <div>
-    <h2 style="margin-bottom: 5px;">Meus Cartões</h2>
-    <p style="color: var(--text-muted); font-size: 0.9rem;">Gerencie limites e faturas</p>
+<div class="card-invoice-screen">
+  <div class="invoice-card-toolbar">
+    <div class="invoice-card-picker" id="invoice-card-picker" hidden>
+      <label for="invoice-card-select">Cartão selecionado</label>
+      <select id="invoice-card-select"></select>
+    </div>
+    <button type="button" class="btn-small-action" id="invoice-add-card" aria-label="Adicionar cartão" title="Adicionar cartão" onclick="openCardModal()">
+      <i class="fas fa-plus" aria-hidden="true"></i>
+    </button>
   </div>
-  <button class="btn-main-add" onclick="openCardModal()">
-    <i class="fas fa-plus-circle"></i>
-  </button>
+  <div id="invoice-empty" class="view-state" hidden>
+    <h3>Nenhum cartão cadastrado</h3>
+    <p>Cadastre um cartão para acompanhar suas compras e faturas.</p>
+  </div>
+  <section id="invoice-details" aria-labelledby="invoice-title" hidden>
+    <div class="invoice-section invoice-summary" id="invoice-card-heading">
+      <div class="invoice-card-identity">
+        <div>
+          <h2 id="invoice-title" tabindex="-1" aria-live="polite"></h2>
+          <p id="invoice-card-name" hidden></p>
+        </div>
+        <div class="invoice-card-tools">
+          <button type="button" class="btn-icon" id="invoice-edit-card" aria-label="Editar cartão" title="Editar cartão"><i class="fas fa-pencil-alt" aria-hidden="true"></i></button>
+          <button type="button" class="btn-icon btn-icon-danger" id="invoice-delete-card" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div id="invoice-totals"></div>
+    </div>
+    <div class="invoice-tabs" role="tablist" aria-label="Movimentações da fatura">
+      <button type="button" role="tab" id="invoice-tab-current" aria-controls="invoice-panel-current" data-invoice-tab="current">Compras</button>
+      <button type="button" role="tab" id="invoice-tab-payments" aria-controls="invoice-panel-payments" data-invoice-tab="payments">Pagamentos</button>
+      <button type="button" role="tab" id="invoice-tab-next" aria-controls="invoice-panel-next" data-invoice-tab="next">Próxima fatura</button>
+    </div>
+    <div id="invoice-content"></div>
+  </section>
 </div>
-
-<div id="cards-container" class="cards-grid"></div>
-

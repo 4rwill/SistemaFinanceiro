@@ -1,11 +1,13 @@
-import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
-import { cardInvoiceDueDate, dueDateInMonth, formatDueDate } from './due-dates.js';
+import { annualSummary, monthlySummary } from './finance.js';
+import { dueDateInMonth, formatDueDate } from './due-dates.js';
 import { paymentAgenda } from './payment-agenda.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
 import { formatBRL, formatPercent, isPrivacyMode, togglePrivacyPreference } from './privacy.js';
+import { renderInvoiceDetails as renderCards, resetInvoiceDetails } from './invoice-view.js';
 
+export { renderCards };
 export { formatBRL, formatPercent, isPrivacyMode } from './privacy.js';
 
 const transactionPages = new Map();
@@ -62,6 +64,7 @@ function destroySectionChart(type) {
 }
 
 export function clearFinancialViews() {
+  resetInvoiceDetails();
   for (const name of ['mainChartInst', 'catChartInst']) {
     window[name]?.destroy();
     window[name] = null;
@@ -800,64 +803,6 @@ export function renderCategoryChips(currentValue = null) {
       chip.setAttribute('aria-pressed', String(selected));
     });
   };
-}
-
-export function renderCards() {
-  const container = document.getElementById('cards-container');
-  container.innerHTML = '';
-
-  const currentMonthName = document.getElementById('month-select').value;
-  const currentIdx = MONTHS.indexOf(currentMonthName);
-  if (!db.cards || db.cards.length === 0) {
-    container.innerHTML =
-      '<div class="view-state"><h3>Nenhum cartão cadastrado</h3><p>Adicione um cartão para registrar compras no crédito e acompanhar a fatura.</p><button type="button" class="btn-cancel" onclick="openCardModal()">Adicionar cartão</button></div>';
-    return;
-  }
-
-  db.cards.forEach((card) => {
-    const closingDay = Number(card.closing) || 31;
-    const invoiceDue = cardInvoiceDueDate(card, selectedYear, currentIdx);
-    const invoice = cardInvoice(db, card, selectedYear, currentIdx);
-    const invoiceTotal = invoice.total;
-    const available = invoice.available;
-    const pct = card.limit > 0 ? Math.min(100, (invoiceTotal / card.limit) * 100) : 0;
-    const progressColor = available < 0 ? 'var(--danger)' : '#fff';
-
-    const cardEl = document.createElement('div');
-    cardEl.className = 'credit-card-widget';
-    cardEl.style.background = `linear-gradient(135deg, ${card.color}, #000)`;
-
-    cardEl.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:start;">
-                <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${escapeHTML(card.name)}</div>
-                <div style="display:flex; gap: 8px;">
-                    <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                    <button onclick="deleteCard('${card.id}')" class="btn-card-action btn-icon-danger" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash"></i></button>
-                </div>
-            </div>
-            <div style="margin-top:20px;">
-                <div style="font-size:0.8rem; opacity:0.9;">
-                    Fatura de ${currentMonthName === 'marco' ? 'Março' : currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1)}
-                    <br><span style="font-size:0.7rem; opacity:0.7;">(Fecha dia ${closingDay})</span>
-                    ${dueDateLabel(invoiceDue)}
-                </div>
-                <div style="font-size:1.5rem; font-weight:bold; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${formatBRL(invoiceTotal)}</div>
-            </div>
-            <div style="margin-top:15px;">
-                <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:5px; opacity: 0.9;">
-                    <span>Fatura: ${formatPercent(pct.toFixed(0))} do Limite</span>
-                    <span>Disp: ${formatBRL(available)}</span>
-                </div>
-                ${isPrivacyMode ? '' : `<div class="progress-bg" style="background: rgba(255,255,255,0.2);">
-                    <div class="progress-fill" style="width:${pct}%; background:${progressColor}; box-shadow: 0 0 10px rgba(255,255,255,0.5);"></div>
-                </div>`}
-            </div>
-            <div style="margin-top:15px; text-align:right;">
-                <button onclick="payInvoice('${card.id}')" class="btn-pay-invoice">Pagar Fatura</button>
-            </div>
-        `;
-    container.appendChild(cardEl);
-  });
 }
 
 export function renderSectionChart(type) {

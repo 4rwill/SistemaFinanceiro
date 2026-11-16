@@ -5,6 +5,7 @@ import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
 import { formatBRL, isPrivacyMode, showEditPrivacyNotice } from './privacy.js';
 import { cardInvoiceBalance } from './finance.js';
+import { selectInvoiceCard } from './invoice-view.js';
 import { isCalendarDay } from './due-dates.js';
 import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
@@ -19,6 +20,15 @@ export function openCardModal(id = null) {
     currentCardId = id;
     showEditPrivacyNotice('card-privacy-note', id !== null);
     const modal = document.getElementById('card-modal-overlay');
+    modal.querySelectorAll('[data-card-field-help]').forEach(button => {
+        const help = document.getElementById(button.getAttribute('aria-controls'));
+        help.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.onclick = () => {
+            help.hidden = !help.hidden;
+            button.setAttribute('aria-expanded', String(!help.hidden));
+        };
+    });
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
@@ -100,6 +110,7 @@ export async function saveCardForm() {
         return;
     }
     const cardData = { name, limit, closing, color: selectedCardColor, ...(dueDay ? { dueDay: Number(dueDay) } : {}) };
+    const newCardId = currentCardId ? null : 'card_' + Date.now();
     
     const result = await saveChanges(() => {
         if (currentCardId) {
@@ -109,11 +120,12 @@ export async function saveCardForm() {
                 if (!dueDay) delete db.cards[idx].dueDay;
             }
         } else {
-            db.cards.push({ id: 'card_' + Date.now(), ...cardData });
+            db.cards.push({ id: newCardId, ...cardData });
         }
 
     }, { onError: message => showFormError(modal, message) });
     if (!result) return;
+    if (newCardId) selectInvoiceCard(newCardId);
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     closeCardModal();
 }

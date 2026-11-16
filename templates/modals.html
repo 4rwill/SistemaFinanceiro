@@ -46,13 +46,24 @@
         />
       </div>
       <div class="form-group">
-        <label for="card-closing">Dia de fechamento da fatura</label>
-        <input type="number" id="card-closing" aria-errormessage="card-feedback" class="input-clean" placeholder="Dia (ex: 5)" min="1" max="31" />
+        <div class="card-field-label">
+          <label for="card-closing">Dia de fechamento da fatura</label>
+          <button type="button" class="card-field-help-toggle" aria-label="Sobre o fechamento da fatura" aria-controls="card-closing-help" aria-expanded="false" data-card-field-help>
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+          </button>
+        </div>
+        <input type="number" id="card-closing" aria-describedby="card-closing-help" aria-errormessage="card-feedback" class="input-clean" placeholder="Ex.: 20" min="1" max="31" />
+        <p id="card-closing-help" class="card-field-help" hidden>Define quais compras entram na fatura. Se o cartão fecha dia 20, as compras até o dia 20 ficam na fatura atual. A partir do dia 21, vão para a próxima.</p>
       </div>
       <div class="form-group">
-        <label for="card-due-day">Dia de vencimento da fatura (opcional)</label>
+        <div class="card-field-label">
+          <label for="card-due-day">Dia de vencimento da fatura (opcional)</label>
+          <button type="button" class="card-field-help-toggle" aria-label="Sobre o vencimento da fatura" aria-controls="card-due-help" aria-expanded="false" data-card-field-help>
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+          </button>
+        </div>
         <input type="number" id="card-due-day" class="input-clean due-day-input" min="1" max="31" placeholder="Ex.: 5" aria-describedby="card-due-help" aria-errormessage="card-feedback" />
-        <p id="card-due-help" class="kpi-help">Se for igual ou anterior ao dia de fechamento, o vencimento fica no mês seguinte.</p>
+        <p id="card-due-help" class="card-field-help" hidden>É o prazo para pagar a fatura. Se o cartão fecha dia 20 e vence dia 5, o vencimento cai no mês seguinte. Isso vale sempre que o dia do vencimento for igual ou anterior ao do fechamento.</p>
       </div>
       <div class="form-group">
         <label>Cor do Cartão</label>

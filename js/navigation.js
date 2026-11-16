@@ -70,7 +70,11 @@ export function populateYearSelector() {
     if (!select) return;
 
     const years = getAvailableYears();
-    const currentVal = select.value;
+    if (document.getElementById('view-cards')?.classList?.contains('active') &&
+        selectedYear < 9999 && !years.includes(selectedYear + 1)) {
+        years.push(selectedYear + 1);
+        years.sort((a, b) => a - b);
+    }
     select.innerHTML = '';
 
     years.forEach(y => {
@@ -89,6 +93,7 @@ export function handleYearChange() {
 
     const newYear = Number(select.value);
     setSelectedYear(newYear);
+    if (document.getElementById('view-cards')?.classList?.contains('active')) populateYearSelector();
 
     const yearBadgeLabel = document.getElementById('year-badge-label');
     if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
