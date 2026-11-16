@@ -64,28 +64,17 @@ export function handleMonthChange() {
     return refreshActiveViews();
 }
 
-export function changeInvoicePeriod(offset) {
-    const select = document.getElementById('month-select');
-    const currentMonth = MONTHS.indexOf(select.value);
-    if (currentMonth < 0 || (offset !== -1 && offset !== 1)) return;
-    const index = currentMonth + offset;
-    const year = selectedYear + Math.floor(index / MONTHS.length);
-    if (year < 1 || year > 9999) return;
-    select.value = MONTHS[(index + MONTHS.length) % MONTHS.length];
-    if (year !== selectedYear) {
-        setSelectedYear(year);
-        populateYearSelector();
-    }
-    return refreshActiveViews();
-}
-
 // --- SELETOR DE ANO ---
 export function populateYearSelector() {
     const select = document.getElementById('year-select');
     if (!select) return;
 
     const years = getAvailableYears();
-    const currentVal = select.value;
+    if (document.getElementById('view-cards')?.classList?.contains('active') &&
+        selectedYear < 9999 && !years.includes(selectedYear + 1)) {
+        years.push(selectedYear + 1);
+        years.sort((a, b) => a - b);
+    }
     select.innerHTML = '';
 
     years.forEach(y => {
@@ -104,6 +93,7 @@ export function handleYearChange() {
 
     const newYear = Number(select.value);
     setSelectedYear(newYear);
+    if (document.getElementById('view-cards')?.classList?.contains('active')) populateYearSelector();
 
     const yearBadgeLabel = document.getElementById('year-badge-label');
     if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;

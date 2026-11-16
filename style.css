@@ -2359,10 +2359,7 @@ button.status-badge { min-height: 44px; border: 0; font-family: inherit; cursor:
 .invoice-header > button { justify-self: start; }
 .invoice-header h2, .invoice-header h3, .invoice-section h3 { margin: 0; overflow-wrap: anywhere; }
 .invoice-header > p, .invoice-section > p { margin: 0; color: var(--text-muted); line-height: 1.55; font-size: .875rem; }
-.invoice-period { display: flex; align-items: center; gap: 12px; }
-.invoice-period button { flex: 0 0 44px; padding: 0; }
-.invoice-period h3 { min-width: 0; }
-.invoice-period h3::first-letter { text-transform: uppercase; }
+#invoice-period-label::first-letter { text-transform: uppercase; }
 #invoice-content { display: grid; gap: 12px; }
 .invoice-section { background: var(--bg-card); border: var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
 .invoice-section > h3 { font-size: 1rem; }
