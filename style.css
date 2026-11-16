@@ -2357,9 +2357,24 @@ button.status-badge { min-height: 44px; border: 0; font-family: inherit; cursor:
 #invoice-details { max-width: 920px; margin-inline: auto; }
 .invoice-header { display: grid; gap: 12px; margin-bottom: 16px; }
 .invoice-header > button { justify-self: start; }
-.invoice-header h2, .invoice-header h3, .invoice-section h3 { margin: 0; overflow-wrap: anywhere; }
-.invoice-header > p, .invoice-section > p { margin: 0; color: var(--text-muted); line-height: 1.55; font-size: .875rem; }
-#invoice-period-label::first-letter { text-transform: uppercase; }
+.invoice-header h2, .invoice-section h3 { margin: 0; overflow-wrap: anywhere; }
+.invoice-card-heading {
+    background: var(--bg-card); border: var(--border); border-inline-start: 4px solid var(--invoice-card-color);
+    border-radius: var(--radius); padding: 14px 16px;
+}
+.invoice-card-identity { display: flex; align-items: center; gap: 12px; }
+.invoice-card-identity > div { min-width: 0; }
+.invoice-card-icon {
+    display: grid; place-items: center; flex: 0 0 44px; height: 44px;
+    border: var(--border); border-radius: 10px; background: var(--bg-body); color: var(--primary);
+}
+#invoice-period-label { margin: 3px 0 0; color: var(--text-muted); font-size: .875rem; }
+.invoice-card-dates {
+    display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 12px 0 0; padding-top: 10px; border-top: var(--border);
+}
+.invoice-card-dates dt { color: var(--text-muted); font-size: .75rem; }
+.invoice-card-dates dd { margin: 3px 0 0; font-size: .875rem; line-height: 1.4; }
+.invoice-section > p { margin: 0; color: var(--text-muted); line-height: 1.55; font-size: .875rem; }
 #invoice-content { display: grid; gap: 12px; }
 .invoice-section { background: var(--bg-card); border: var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
 .invoice-section > h3 { font-size: 1rem; }

@@ -14,9 +14,19 @@
 <section id="invoice-details" aria-labelledby="invoice-title" hidden>
   <div class="invoice-header">
     <button type="button" class="btn-cancel" id="invoice-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Meus cartões</button>
-    <h2 id="invoice-title" tabindex="-1"></h2>
-    <h3 id="invoice-period-label" aria-live="polite"></h3>
-    <p id="invoice-cycle"></p>
+    <div class="invoice-card-heading" id="invoice-card-heading">
+      <div class="invoice-card-identity">
+        <span class="invoice-card-icon"><i class="fas fa-credit-card" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="invoice-title" tabindex="-1"></h2>
+          <p id="invoice-period-label" aria-live="polite"></p>
+        </div>
+      </div>
+      <dl class="invoice-card-dates">
+        <div><dt>Ciclo de compras</dt><dd id="invoice-cycle"></dd></div>
+        <div id="invoice-due" hidden><dt>Vencimento</dt><dd><time></time></dd></div>
+      </dl>
+    </div>
   </div>
   <div id="invoice-content"></div>
 </section>

@@ -177,20 +177,27 @@ export function renderInvoiceDetails() {
   if (period !== purchasePeriod) purchaseStates.clear();
   purchasePeriod = period;
   const details = cardInvoiceDetails(db, card, year, month);
-  const due = formatDueDate(cardInvoiceDueDate(card, year, month));
+  const due = cardInvoiceDueDate(card, year, month);
   const title = document.getElementById('invoice-title');
-  title.textContent = `Fatura · ${card.name}`;
+  title.textContent = card.name;
+  const cardHeading = document.getElementById('invoice-card-heading');
+  cardHeading.style.setProperty('--invoice-card-color', CSS.supports('color', card.color) ? card.color : 'var(--primary)');
   document.getElementById('invoice-back').onclick = closeInvoiceDetails;
-  document.getElementById('invoice-period-label').textContent = periodLabel(year, month);
+  document.getElementById('invoice-period-label').textContent = `Fatura de ${periodLabel(year, month)}`;
   document.getElementById('invoice-cycle').textContent =
-    `Compras após ${formatDueDate(details.previousClosingDate)} e até ${formatDueDate(details.closingDate)}, inclusive. ` +
-    `Compras após o fechamento entram na próxima fatura.${due ? ` Vencimento em ${due}.` : ''}`;
+    `${formatDueDate(details.cycleStartDate)} a ${formatDueDate(details.closingDate)}`;
+  const dueField = document.getElementById('invoice-due');
+  dueField.hidden = !due;
+  const dueTime = dueField.querySelector('time');
+  dueTime.dateTime = due || '';
+  dueTime.textContent = formatDueDate(due);
 
   const payments = details.paymentRows.map(({ item, year, month }) =>
     paymentRow(item, year, month, item.invoicePayment ? 'Vinculado a esta fatura' : 'Registro legado identificado'));
   const currentPurchases = { key: 'current', title: 'Compras desta fatura', rows: purchaseRows(details.purchaseRows), empty: 'Nenhuma compra neste ciclo.' };
   const nextPurchases = { key: 'next', title: `Compras na próxima fatura · ${periodLabel(details.next.year, details.next.month)}`,
-    rows: purchaseRows(details.next.purchases), empty: 'Nenhuma compra lançada para o próximo ciclo.' };
+    rows: purchaseRows(details.next.purchases), empty: 'Nenhuma compra lançada para o próximo ciclo.',
+    note: 'Compras após o fechamento entram neste ciclo.' };
   const undatedPurchases = { key: 'undated', title: 'Compras sem ciclo', rows: details.undatedPurchases.map(({ item, year, month }) =>
     ({ item, date: `Registro em ${periodLabel(year, month)}` })),
     note: 'Estas compras têm data ausente ou incompatível com o mês registrado. Elas entram na dívida acumulada do cartão, fora do saldo da fatura.' };

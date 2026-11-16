@@ -41,12 +41,13 @@ assert.equal(current.debt, monthlySummary(data, 2026, 11).creditOutstanding);
 assert.deepEqual(ids(current.undatedPurchases.map(row => row.item)), ['missing-date', 'bad-date', 'other-month']);
 assert.deepEqual(ids(current.unlinkedPayments), ['renamed', 'ambiguous', 'invalid-period']);
 assert.equal(current.closingDate, '2026-12-20');
-assert.equal(current.previousClosingDate, '2026-11-20');
+assert.equal(current.cycleStartDate, '2026-11-21');
 assert.equal(current.next.year, 2027);
 assert.equal(current.next.month, 0);
 assert.deepEqual(ids(current.next.purchases), ['after-close', 'new-year']);
 
 const next = cardInvoiceDetails(data, card, 2027, 0);
+assert.equal(next.cycleStartDate, '2026-12-21');
 assert.deepEqual(ids(next.purchaseRows), ids(current.next.purchases));
 assert.deepEqual(ids(next.next.purchases), ['after-january']);
 assert.deepEqual([next.purchases, next.payments, next.total, next.debt, next.available], [250.05, 0, 250.05, 403.09, 596.91]);
@@ -56,7 +57,7 @@ assert.equal(cardInvoiceDetails(data, card, 2027, 0).total, 250.05);
 
 const shortMonth = cardInvoiceDetails({}, { ...card, closing: 31 }, 2027, 1);
 assert.equal(shortMonth.closingDate, '2027-02-28');
-assert.equal(shortMonth.previousClosingDate, '2027-01-31');
+assert.equal(shortMonth.cycleStartDate, '2027-02-01');
 assert.deepEqual(shortMonth.purchaseRows, []);
 assert.deepEqual(shortMonth.paymentRows, []);
 assert.equal(shortMonth.total, 0);

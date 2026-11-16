@@ -149,6 +149,9 @@ export function cardInvoice(data, card, year, index) {
 
 export function cardInvoiceDetails(data, card, year, index) {
   const closing = closingDay(card);
+  const previousClosingDate = dueDateInMonth(year, index - 1, closing);
+  const cycleStart = new Date(`${previousClosingDate}T00:00:00Z`);
+  cycleStart.setUTCDate(cycleStart.getUTCDate() + 1);
   const nextMonth = (index + 1) % MONTHS.length;
   const nextYear = nextMonth === 0 ? year + 1 : year;
   const purchaseRows = cyclePurchases(data, card, year, index);
@@ -161,7 +164,7 @@ export function cardInvoiceDetails(data, card, year, index) {
     ...invoiceTotals(purchaseRows, paymentRows),
     debt: debt / 100,
     available: (cents(card.limit) - debt) / 100,
-    previousClosingDate: dueDateInMonth(year, index - 1, closing),
+    cycleStartDate: cycleStart.toISOString().slice(0, 10),
     closingDate: dueDateInMonth(year, index, closing),
     purchaseRows,
     paymentRows,
