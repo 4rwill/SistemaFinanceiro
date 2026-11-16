@@ -1,5 +1,6 @@
 import { MONTHS, cardInvoiceBalance } from './finance.js';
 import { cardInvoiceDueDate, dueDateInMonth } from './due-dates.js';
+import { installmentSchedule } from './installments.js';
 
 const horizonDays = 30;
 
@@ -39,6 +40,11 @@ export function paymentAgenda(data, now = new Date()) {
         // Uma compra pode alimentar o ciclo do próprio mês ou do mês seguinte.
         if (!invoicePeriods.has(row.method)) invoicePeriods.set(row.method, new Set());
         const periods = invoicePeriods.get(row.method);
+        const parts = installmentSchedule(row);
+        if (parts.length) {
+          parts.forEach(part => periods.add(part.year * 12 + part.month));
+          continue;
+        }
         const period = year * 12 + month;
         periods.add(period);
         periods.add(period + 1);

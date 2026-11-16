@@ -6,9 +6,12 @@ import { requestDeletion } from './deletion-controller.js';
 import { openDialog, closeDialog } from './modal.js';
 import { showEditPrivacyNotice } from './privacy.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
+import { hasInstallmentPayments, hasSettledInstallmentCycle } from './finance.js';
+import { installmentSchedule, INSTALLMENT_PAYMENT_LOCK, MAX_INSTALLMENTS } from './installments.js';
+import { configureInstallmentForm, readInstallments, updateInstallmentForm, wantsInstallments } from './installment-form.js';
 import {
     isTransactionSaving, resetTransactionFeedback, validateTransaction,
-    beginTransactionSave, finishTransactionSave, showTransactionFeedback,
+    beginTransactionSave, finishTransactionSave, showTransactionFeedback, showFieldErrors,
 } from './transaction-form.js';
 
 let currentTransId = null;
@@ -41,6 +44,12 @@ window.visualViewport?.addEventListener('scroll', fitTransactionModal);
 
 export function openTransactionModal(type, id = null) {
     if (isTransactionSaving()) return;
+    const month = document.getElementById('month-select').value;
+    const existing = type === 'variable' && id !== null ? getMonths()[month].variable.find(item => item.id === id) : null;
+    if (hasInstallmentPayments(db, existing)) return alert(INSTALLMENT_PAYMENT_LOCK);
+    if (installmentSchedule(existing).length && !db.cards.some(card => card.id === existing.method)) {
+        return alert('O cartão desta compra foi excluído. As parcelas registradas estão preservadas.');
+    }
     const modal = document.getElementById('trans-modal-overlay');
     typeTransition?.cancel();
     configureTransactionForm(type, id);
@@ -199,6 +208,7 @@ function configureTransactionForm(type, id, preserveText = false) {
             }
         }
     }
+    configureInstallmentForm(type, type === 'variable' && id !== null ? getMonths()[m].variable.find(item => item.id === id) : null);
 }
 
 export function toggleMethodStyle(radio) {
@@ -206,6 +216,7 @@ export function toggleMethodStyle(radio) {
     if (radio.checked) {
         radio.parentElement.classList.add('active');
     }
+    updateInstallmentForm();
 }
 
 export function closeTransactionModal() {
@@ -272,6 +283,29 @@ export async function saveTransactionForm(addAnother = false) {
     const dueDay = document.getElementById('trans-due-day').value;
 
     if (!validateTransaction({ description: desc, value: val, type, dueDay })) return;
+    const existing = type === 'variable' && currentTransId !== null
+        ? getMonths()[currentMonth].variable.find(item => item.id === currentTransId) : null;
+    const wasInstallmentPurchase = installmentSchedule(existing).length > 0;
+    const card = type === 'variable' ? db.cards.find(item => item.id === method) : null;
+    const installments = readInstallments(card, val, date);
+    if (wantsInstallments(card) && !installments) {
+        const count = Number(document.getElementById('trans-installment-count').value);
+        if (!Number.isInteger(count) || count < 2 || count > MAX_INSTALLMENTS) {
+            return showFieldErrors([['trans-installment-count', `Informe uma quantidade inteira entre 2 e ${MAX_INSTALLMENTS}.`]]);
+        }
+        if (Math.round(val * 100) < count || !Number.isSafeInteger(Math.round(val * 100))) {
+            return showFieldErrors([['trans-val', 'Informe um total válido de pelo menos R$ 0,01 por parcela.']]);
+        }
+        return showFieldErrors([['trans-installment-count', 'As parcelas precisam caber nos períodos disponíveis.']]);
+    }
+    if (hasInstallmentPayments(db, existing)) {
+        showTransactionFeedback(INSTALLMENT_PAYMENT_LOCK, 'error');
+        return;
+    }
+    if (installments && hasSettledInstallmentCycle(db, { method, date, val, installments }, card)) {
+        showTransactionFeedback('Uma das parcelas cairia em uma fatura já quitada. Confira a data da compra e o cartão.', 'error');
+        return;
+    }
     if (type === 'fixed' && currentTransId === null &&
         ![...document.querySelectorAll('.month-check input')].some(input => input.checked)) {
         document.getElementById('field-months').open = true;
@@ -335,6 +369,8 @@ export async function saveTransactionForm(addAnother = false) {
                         getMonths()[currentMonth][type][idx].date = date;
                         getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
                         getMonths()[currentMonth][type][idx].method = method;
+                        if (installments) getMonths()[currentMonth][type][idx].installments = installments;
+                        else if (wasInstallmentPurchase) delete getMonths()[currentMonth][type][idx].installments;
                     }
                 } else {
                     targetHighlightId = Date.now() + Math.random();
@@ -344,7 +380,8 @@ export async function saveTransactionForm(addAnother = false) {
                         val: val,
                         date,
                         cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                        method
+                        method,
+                        ...(installments ? { installments } : {}),
                     };
                     getMonths()[currentMonth][type].push(newItem);
                 }

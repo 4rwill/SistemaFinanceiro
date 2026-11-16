@@ -195,7 +195,7 @@
     </div>
 
     <div class="form-group">
-      <label for="trans-val">Valor (R$)</label>
+      <label for="trans-val" id="trans-value-label">Valor (R$)</label>
       <input
         type="text"
         inputmode="numeric"
@@ -232,6 +232,25 @@
           <i class="fas fa-wallet"></i> Débito
         </label>
         <div id="card-options-container" style="display: contents;"></div>
+      </div>
+    </div>
+
+    <div class="form-group" id="field-installments" hidden>
+      <label for="trans-card-kind">Compra no cartão</label>
+      <select id="trans-card-kind" class="input-clean installment-input">
+        <option value="single">À vista</option>
+        <option value="installments">Parcelada</option>
+      </select>
+      <div id="trans-installment-options" hidden>
+        <label for="trans-installment-count">Quantidade de parcelas</label>
+        <input type="number" inputmode="numeric" id="trans-installment-count" min="2" step="1" class="input-clean installment-input" aria-describedby="trans-installment-count-error" />
+        <p id="trans-installment-count-error" class="field-error"></p>
+        <p id="trans-installment-scope" class="kpi-help" hidden>As alterações valem para a compra inteira.</p>
+        <details id="trans-installment-preview" open hidden>
+          <summary id="trans-installment-summary"></summary>
+          <p id="trans-installment-rounding" class="kpi-help" hidden>As primeiras parcelas recebem os centavos restantes da divisão. A soma é o valor total da compra.</p>
+          <ol id="trans-installment-rows" class="installment-rows"></ol>
+        </details>
       </div>
     </div>
 

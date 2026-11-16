@@ -34,11 +34,20 @@ function purchaseDescription(item) {
   return description;
 }
 
-function invoiceRow(description, secondary, date, value) {
+function installmentDetails(item) {
+  const parts = item.installment?.schedule || [];
+  if (!parts.length) return '';
+  return `<details class="invoice-installments"><summary>Ver parcelas</summary><ol class="installment-rows">${parts.map(part =>
+    `<li${part.number === item.installment?.number ? ' aria-current="true"' : ''}>
+      <span>${part.number} de ${parts.length} · ${periodLabel(part.year, part.month)}</span><strong>${formatBRL(part.val)}</strong></li>`).join('')}</ol></details>`;
+}
+
+function invoiceRow(description, secondary, date, value, extra = '') {
   return `<li class="invoice-entry">
     <span class="invoice-entry-date">${escapeHTML(date)}</span>
-    <span class="invoice-entry-details"><strong>${escapeHTML(description)}</strong><small>${escapeHTML(secondary)}</small></span>
+    <div class="invoice-entry-details"><strong>${escapeHTML(description)}</strong><small>${escapeHTML(secondary)}</small></div>
     <strong class="invoice-entry-value">${formatBRL(value)}</strong>
+    ${extra}
   </li>`;
 }
 
@@ -112,7 +121,7 @@ function bindPurchaseSection({ key, rows }) {
     state.page = page;
     count.textContent = pages > 1 ? `${start}–${end} de ${countLabel(total)}` : countLabel(total);
     results.innerHTML = total ? `<ul class="invoice-entries" role="list">${items.map(({ item, date }) =>
-      invoiceRow(purchaseDescription(item), purchaseCategory(item), date, item.val)).join('')}</ul>` : '<p>Nenhuma compra encontrada para estes filtros.</p>';
+      invoiceRow(purchaseDescription(item), purchaseCategory(item), date, item.val, installmentDetails(item))).join('')}</ul>` : '<p>Nenhuma compra encontrada para estes filtros.</p>';
     const hasFilters = Boolean(state.query || state.category);
     clear.hidden = !hasFilters;
     filterStatus.hidden = !hasFilters && pages === 1;

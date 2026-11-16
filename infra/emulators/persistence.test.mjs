@@ -182,6 +182,53 @@ const savedPurchase = model.getMonths()[month].variable.pop();
 assert.equal(savedPurchase.method, credit.value);
 assert.equal(savedPurchase.date, customDate);
 assert.equal(Object.hasOwn(savedPurchase, 'dueDate'), false);
+
+// Compra parcelada tem um único registro. Falha e clique duplo não duplicam o plano.
+const installmentCard = { id: credit.value, name: 'Cartão parcelado', closing: 20, limit: 1000 };
+model.db.cards.push(installmentCard);
+transactions.openTransactionModal('variable');
+debit.checked = false; credit.checked = true;
+element('trans-card-kind').value = 'installments';
+element('trans-installment-count').value = '3';
+element('trans-date').value = customDate;
+element('trans-desc').value = 'Notebook';
+element('trans-val').value = '100,00';
+const beforeInstallments = structuredClone(model.db);
+writeError = Error('Falha simulada');
+await transactions.saveTransactionForm();
+assert.deepEqual(model.db, beforeInstallments);
+assert.equal(element('trans-installment-count').value, '3');
+writeError = null;
+let finishInstallmentWrite;
+deferredWrite = new Promise(resolve => { finishInstallmentWrite = resolve; });
+const savingInstallment = transactions.saveTransactionForm();
+await transactions.saveTransactionForm();
+assert.equal(model.getMonths()[month].variable.length, 1);
+finishInstallmentWrite(); await savingInstallment; deferredWrite = null;
+const savedInstallments = model.getMonths()[month].variable[0];
+assert.equal(savedInstallments.val, 100);
+assert.deepEqual(savedInstallments.installments.map(part => part.val), [33.34, 33.33, 33.33]);
+const { captureDeletion, deleteTransaction, restoreTransaction } = await import('../../js/deletion-service.js');
+const target = captureDeletion(month, 'variable', 0);
+const paidCycle = savedInstallments.installments[0];
+model.getMonths()[month].variable.push({ method: 'debit', val: 1,
+  invoicePayment: { cardId: installmentCard.id, year: paidCycle.year, month: paidCycle.month } });
+await assert.rejects(deleteTransaction(target), /pagamento/);
+model.getMonths()[month].variable.pop();
+await deleteTransaction(target);
+assert.equal(model.getMonths()[month].variable.length, 0);
+await restoreTransaction(target);
+assert.deepEqual(model.getMonths()[month].variable[0], savedInstallments);
+transactions.openTransactionModal('variable', savedInstallments.id);
+debit.checked = false; credit.checked = true;
+element('trans-card-kind').value = 'single';
+element('trans-date').value = customDate;
+element('trans-val').value = '120,00';
+await transactions.saveTransactionForm();
+assert.equal(model.getMonths()[month].variable[0].val, 120);
+assert.equal(Object.hasOwn(model.getMonths()[month].variable[0], 'installments'), false);
+model.getMonths()[month].variable.length = 0;
+model.db.cards = model.db.cards.filter(item => item.id !== installmentCard.id);
 paymentOptions = [];
 
 // Edição e replicação de fixas: rollback abrange todos os meses.
@@ -293,7 +340,10 @@ assert(!messages.at(-1).includes('salvos na nuvem com sucesso'));
 const backup = {
   years: { 2028: { months: { fevereiro: {
     fixed: [{ desc: 'Com vencimento', dueDay: 31 }, { desc: 'Legado' }],
-    variable: [{ date: '2028-02-29', dueDate: '2028-03-05' }], income: [],
+    variable: [{ date: '2028-02-29', dueDate: '2028-03-05' }, {
+      id: 81, method: 'card-imported', date: '2028-02-20', val: 100,
+      installments: [{ year: 2028, month: 1, number: 1, val: 50 }, { year: 2028, month: 2, number: 2, val: 50 }],
+    }], income: [],
   } } } },
   cards: [{ closing: '25', dueDay: 5 }, { closing: '20' }], goals: [],
 };

@@ -1,4 +1,4 @@
-import { monthlySummary } from './finance.js';
+import { monthlySummary, installmentYears } from './finance.js';
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
 import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
@@ -69,11 +69,11 @@ export function populateYearSelector() {
     const select = document.getElementById('year-select');
     if (!select) return;
 
-    const years = getAvailableYears();
-    if (document.getElementById('view-cards')?.classList?.contains('active') &&
-        selectedYear < 9999 && !years.includes(selectedYear + 1)) {
-        years.push(selectedYear + 1);
-        years.sort((a, b) => a - b);
+    let years = getAvailableYears();
+    if (document.getElementById('view-cards')?.classList?.contains('active')) {
+        const planned = installmentYears(db);
+        if (selectedYear < 9999) planned.add(selectedYear + 1);
+        years = [...new Set([...years, ...planned])].sort((a, b) => a - b);
     }
     select.innerHTML = '';
 

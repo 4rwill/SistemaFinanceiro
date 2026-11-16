@@ -1,5 +1,6 @@
 // Cálculos puros. Valores são somados em centavos e retornados em reais.
 import { dueDateInMonth, isCalendarDate } from './due-dates.js';
+import { cardClosingDay, installmentSchedule } from './installments.js';
 
 export const MONTHS = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const cents = value => Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) : 0;
@@ -43,6 +44,16 @@ function history(data, year, index, visit) {
   });
 }
 
+export function installmentYears(data) {
+  const years = new Set();
+  history(data, Number.MAX_SAFE_INTEGER, 11, month => {
+    for (const item of month.variable || []) {
+      installmentSchedule(item).forEach(part => years.add(part.year));
+    }
+  });
+  return years;
+}
+
 export function monthlySummary(data, year, index) {
   let balance = 0, previousBalance = 0;
   const credit = new Map();
@@ -80,8 +91,6 @@ export function annualSummary(data, year, now = new Date()) {
     cashExpenses: included.reduce((n, m) => n + cents(m.cashExpenses), 0) / 100, months, recorded };
 }
 
-const closingDay = card => Math.trunc(Math.min(31, Math.max(1, Number(card.closing) || 31)));
-
 function purchaseDay(item, year, index) {
   const month = `${String(year).padStart(4, '0')}-${String(index + 1).padStart(2, '0')}`;
   return typeof item.date === 'string' && item.date.slice(0, 7) === month && isCalendarDate(item.date)
@@ -89,19 +98,55 @@ function purchaseDay(item, year, index) {
 }
 
 function cyclePurchases(data, card, year, index) {
-  const closing = closingDay(card);
+  const closing = cardClosingDay(card);
   const previousYear = index === 0 ? year - 1 : year;
   const previousIndex = (index + 11) % 12;
   const previous = monthData(data, previousYear, previousIndex).variable || [];
   const current = monthData(data, year, index).variable || [];
-  return [
-    ...previous.filter(item => item.method === card.id && purchaseDay(item, previousYear, previousIndex) > closing),
+  const rows = [
+    ...previous.filter(item => item.method === card.id && !installmentSchedule(item).length && purchaseDay(item, previousYear, previousIndex) > closing),
     ...current.filter(item => {
-      if (item.method !== card.id) return false;
+      if (item.method !== card.id || installmentSchedule(item).length) return false;
       const day = purchaseDay(item, year, index);
       return day > 0 && day <= closing;
     }),
   ];
+  history(data, year, index, month => {
+    for (const item of month.variable || []) {
+      if (item.method !== card.id) continue;
+      const parts = installmentSchedule(item);
+      const part = parts.find(part => part.year === year && part.month === index);
+      if (part) rows.push({ ...item, val: part.val, installment: { number: part.number, total: parts.length, schedule: parts } });
+    }
+  });
+  return rows;
+}
+
+function paidInstallmentPeriods(data, item) {
+  const parts = installmentSchedule(item);
+  const paid = new Set();
+  if (!parts.length) return paid;
+  const periods = new Set(parts.map(part => part.year * 12 + part.month));
+  history(data, Number.MAX_SAFE_INTEGER, 11, (month, year, index) => {
+    for (const row of month.variable || []) {
+      if (cents(row.val) <= 0 || paymentCard(row, data.cards) !== item.method) continue;
+      const payment = row.invoicePayment;
+      const period = payment ? Number(payment.year) * 12 + Number(payment.month) : year * 12 + index;
+      if (periods.has(period)) paid.add(period);
+    }
+  });
+  return paid;
+}
+
+export function hasInstallmentPayments(data, item) {
+  return paidInstallmentPeriods(data, item).size > 0;
+}
+
+export function hasSettledInstallmentCycle(data, item, card) {
+  return [...paidInstallmentPeriods(data, item)].some(period => {
+    const { purchases, total } = cardInvoiceBalance(data, card, Math.floor(period / 12), period % 12);
+    return purchases > 0 && total === 0;
+  });
 }
 
 function cyclePayments(data, card, year, index) {
@@ -134,7 +179,7 @@ function cardDebt(data, card, year, index, undatedPurchases) {
     for (const item of month.variable || []) {
       if (item.method === card.id) {
         debt += cents(item.val);
-        if (undatedPurchases && !purchaseDay(item, y, i)) undatedPurchases.push({ item, year: y, month: i });
+        if (undatedPurchases && !installmentSchedule(item).length && !purchaseDay(item, y, i)) undatedPurchases.push({ item, year: y, month: i });
       }
       if (paymentCard(item, data.cards) === card.id) debt -= cents(item.val);
     }
@@ -148,7 +193,7 @@ export function cardInvoice(data, card, year, index) {
 }
 
 export function cardInvoiceDetails(data, card, year, index) {
-  const closing = closingDay(card);
+  const closing = cardClosingDay(card);
   const previousClosingDate = dueDateInMonth(year, index - 1, closing);
   const cycleStart = new Date(`${previousClosingDate}T00:00:00Z`);
   cycleStart.setUTCDate(cycleStart.getUTCDate() + 1);

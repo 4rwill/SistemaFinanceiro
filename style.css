@@ -676,6 +676,17 @@ select option {
 #trans-fields .field-error:empty { display: none; }
 #trans-kind { background: #ffffff08; border: 1px solid var(--action-border); border-radius: 8px; padding: 8px 12px; appearance: auto; text-transform: none; }
 #trans-kind option { background: #1e293b; color: var(--text-main); }
+#trans-fields .installment-input { border: 1px solid var(--action-border); border-radius: 8px; padding: 8px 10px; min-height: 44px; }
+#trans-card-kind { appearance: auto; text-transform: none; }
+#trans-card-kind option { background: #1e293b; color: var(--text-main); }
+#trans-installment-options { margin-top: 10px; }
+#trans-installment-preview { margin-top: 8px; padding: 0 10px 8px; border: var(--border); border-radius: 8px; }
+#trans-installment-preview summary, .invoice-installments summary { min-height: 44px; align-content: center; cursor: pointer; }
+#trans-installment-preview .kpi-help { margin: 0 0 8px; }
+.installment-rows { list-style: none; margin: 0; padding: 0; font-size: .8rem; }
+.installment-rows > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 6px 0; border-top: var(--border); }
+.installment-rows > li[aria-current] { color: var(--primary); }
+.invoice-installments { grid-column: 1 / -1; margin-top: 4px; color: var(--text-muted); }
 .transaction-main-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(108px, 30%); gap: 12px; }
 #trans-modal-overlay #trans-feedback { margin: 0; padding: 4px 20px; }
 #trans-modal-overlay #trans-feedback:empty { padding-block: 0; }

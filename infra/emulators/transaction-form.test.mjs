@@ -15,7 +15,10 @@ class Element {
   setAttribute(key, value) { this.attributes.set(key, value); }
   getAttribute(key) { return this.attributes.get(key); }
   removeAttribute(key) { this.attributes.delete(key); }
-  addEventListener(type, listener) { this.listeners.set(type, listener); }
+  addEventListener(type, listener) {
+    const previous = this.listeners.get(type);
+    this.listeners.set(type, (...args) => { previous?.(...args); listener(...args); });
+  }
   focus() { document.activeElement = this; }
   appendChild() {}
   querySelectorAll() { return controls; }

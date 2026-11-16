@@ -1,4 +1,6 @@
-import { selectedYear, getSessionRevision, onSessionChange } from './model.js';
+import { db, selectedYear, getSessionRevision, onSessionChange } from './model.js';
+import { hasInstallmentPayments } from './finance.js';
+import { installmentSchedule, INSTALLMENT_PAYMENT_LOCK } from './installments.js';
 import { captureDeletion, deleteTransaction, restoreTransaction } from './deletion-service.js';
 import { openDialog, closeDialog } from './modal.js';
 
@@ -47,11 +49,14 @@ export function requestDeletion(month, type, index) {
   if (busy || confirmation) return;
   const target = captureDeletion(month, type, index);
   if (!target) return;
+  if (hasInstallmentPayments(db, target.item)) return alert(INSTALLMENT_PAYMENT_LOCK);
   confirmation = { ...target, opener: document.activeElement };
   if (el('delete-undo')) el('delete-undo').hidden = true;
   text('delete-description', target.item.desc);
   const names = { fixed: 'Despesa fixa', variable: 'Gasto variável', income: 'Entrada' };
-  text('delete-period', `${names[type]} · ${month}/${target.year}. Apenas este lançamento será excluído.`);
+  const parts = installmentSchedule(target.item);
+  const scope = parts.length ? `A compra inteira e suas ${parts.length} parcelas serão excluídas.` : 'Apenas este lançamento será excluído.';
+  text('delete-period', `${names[type]} · ${month}/${target.year}. ${scope}`);
   text('delete-feedback', '');
   text('delete-warning', undo ? 'Uma nova exclusão substitui a opção de desfazer anterior.' : 'Você terá 15 segundos para desfazer após a confirmação.');
   const modal = el('delete-modal-overlay');
