@@ -19,6 +19,15 @@ export function openCardModal(id = null) {
     currentCardId = id;
     showEditPrivacyNotice('card-privacy-note', id !== null);
     const modal = document.getElementById('card-modal-overlay');
+    modal.querySelectorAll('[data-card-field-help]').forEach(button => {
+        const help = document.getElementById(button.getAttribute('aria-controls'));
+        help.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.onclick = () => {
+            help.hidden = !help.hidden;
+            button.setAttribute('aria-expanded', String(!help.hidden));
+        };
+    });
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
