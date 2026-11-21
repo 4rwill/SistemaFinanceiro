@@ -141,15 +141,37 @@ function bindPurchaseSection({ key, rows }) {
     renderResults();
   }
   query.oninput = filter;
+  let searchAnimation;
   searchToggle.onclick = () => {
+    const height = searchField.getBoundingClientRect().height;
+    const opacity = searchField.hidden ? 0 : Number(getComputedStyle(searchField).opacity);
+    const marginTop = searchField.hidden ? '-10px' : getComputedStyle(searchField).marginTop;
+    searchAnimation?.cancel();
     state.searchOpen = !state.searchOpen;
-    searchField.hidden = !state.searchOpen;
     searchToggle.setAttribute('aria-expanded', String(state.searchOpen));
-    if (state.searchOpen) query.focus();
+    searchField.inert = !state.searchOpen;
+    searchField.hidden = false;
+    if (state.searchOpen) query.focus({ preventScroll: true });
     else {
+      if (searchField.contains(document.activeElement)) searchToggle.focus({ preventScroll: true });
       query.value = '';
       filter();
     }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      searchField.hidden = !state.searchOpen;
+      return;
+    }
+    const animation = searchField.animate([
+      { height: `${height}px`, opacity, marginTop, overflow: 'hidden' },
+      { height: state.searchOpen ? `${searchField.getBoundingClientRect().height}px` : '0px',
+        opacity: state.searchOpen ? 1 : 0, marginTop: state.searchOpen ? '0px' : '-10px', overflow: 'hidden' },
+    ], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    searchAnimation = animation;
+    animation.onfinish = () => {
+      if (searchAnimation !== animation) return;
+      searchField.hidden = !state.searchOpen;
+      searchAnimation = null;
+    };
   };
   query.onkeydown = event => {
     if (event.key !== 'Escape') return;
