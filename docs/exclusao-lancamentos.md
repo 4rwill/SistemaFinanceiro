@@ -2,7 +2,7 @@
 
 A exclusão de um lançamento abre uma confirmação com descrição literal, tipo e mês/ano. A ação remove apenas aquele registro; outras ocorrências de uma despesa fixa permanecem. Cancelar e Escape devolvem o foco ao acionador; Tab fica entre as ações da confirmação. Durante a gravação, os botões ficam bloqueados e a mensagem de status permanece acessível.
 
-Após confirmar, uma faixa oferece **Desfazer por 15 segundos**, com contagem visível. Uma nova exclusão substitui a opção anterior, com aviso prévio no modal. A restauração usa o ano, mês e identidade capturados; procura os vizinhos originais para reinserir o item, mesmo após reordenar a lista. Não depende do índice visual nem do período selecionado no momento de desfazer.
+Após confirmar, um aviso compacto oferece **Desfazer por 8 segundos**. Uma nova exclusão substitui a opção anterior, com aviso prévio no modal. A restauração usa o ano, o mês e a identidade da exclusão e procura os vizinhos originais para reinserir o item, mesmo após reordenar a lista.
 
 As operações reutilizam o rollback da #31. Falha de exclusão mantém o registro e a confirmação; falha de restauração mantém a opção de retry enquanto o prazo estiver válido. Um registro editado após a abertura da confirmação ou uma identidade já existente na restauração produzem erro em vez de sobrescrever dados.
 

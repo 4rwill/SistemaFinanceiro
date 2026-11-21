@@ -917,18 +917,22 @@ select option {
 
 .delete-description { font-weight: 600; margin: 20px 0 10px; overflow-wrap: anywhere; }
 #delete-period, #delete-warning { color: var(--text-muted); line-height: 1.5; margin: 10px 0; }
+#delete-warning:empty { display: none; }
 #delete-modal-overlay button, .delete-undo button { min-height: 44px; }
 #delete-modal-overlay button:focus-visible, .delete-undo button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 #delete-modal-overlay button:disabled, .delete-undo button:disabled { opacity: 0.6; cursor: wait; }
 .delete-undo {
-    position: fixed; bottom: calc(100px + env(safe-area-inset-bottom)); right: 20px;
-    z-index: 2100; width: min(360px, calc(100vw - 32px)); padding: 16px;
-    background: var(--bg-card); border: 1px solid var(--primary); border-radius: 12px;
-    box-shadow: 0 8px 30px #0008; overflow-wrap: anywhere;
+    position: fixed; bottom: calc(92px + env(safe-area-inset-bottom)); right: 12px;
+    display: flex; align-items: center; gap: 10px; padding: 2px 6px 2px 12px;
+    z-index: 2100; background: #1e293b; border: var(--border); border-radius: 10px;
+    box-shadow: 0 4px 16px #0006; color: var(--text-main); font-size: .85rem; overflow-wrap: anywhere;
 }
 .delete-undo[hidden] { display: none; }
-.delete-undo small { display: block; color: var(--text-muted); margin: 8px 0; }
-.delete-undo button { width: 100%; }
+.delete-undo button {
+    flex: 0 0 auto; padding: 0 8px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer;
+}
+.delete-undo button:hover { background: #ffffff10; }
 
 .form-feedback {
     color: var(--text-muted);
