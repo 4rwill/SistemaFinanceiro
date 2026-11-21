@@ -78,7 +78,7 @@ function configureTransactionForm(type, id, preserveText = false) {
         document.getElementById('trans-val').value = '';
     }
     document.getElementById('trans-cat').value = '';
-    document.getElementById('trans-category-toggle').setAttribute('aria-expanded', String(id !== null));
+    document.getElementById('trans-category-toggle').setAttribute('aria-expanded', 'true');
     document.getElementById('trans-paid').checked = false;
     const dueDayInput = document.getElementById('trans-due-day');
     dueDayInput.value = '';

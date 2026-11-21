@@ -1136,8 +1136,8 @@ select option {
 /* --- CARTÕES DE CRÉDITO --- */
 .method-selector {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
-    overflow-x: auto;
     padding-bottom: 5px;
 }
 
@@ -1151,9 +1151,14 @@ select option {
     align-items: center;
     gap: 8px;
     font-size: 0.8rem;
-    white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     transition: 0.2s;
 }
+.method-opt > i { flex-shrink: 0; }
 
 .method-opt input {
     display: none;
