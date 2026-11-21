@@ -78,7 +78,6 @@ export function clearFinancialViews() {
   }
   const toast = document.getElementById('toast');
   if (toast) {
-    clearTimeout(toastTimer);
     toast.classList.remove('show');
     toast.textContent = '';
   }
@@ -141,22 +140,6 @@ export function escapeHTML(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
-}
-
-let toastTimer;
-export function showToast({ storage = 'cloud' } = {}) {
-  const t = document.getElementById('toast');
-  if (t) {
-    t.innerHTML = storage === 'memory'
-      ? '<i class="fas fa-desktop"></i> Alterado na demonstração; não salvo na nuvem'
-      : '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      t.classList.remove('show');
-      t.textContent = '';
-    }, 5000);
-  }
 }
 
 // --- MODO PRIVACIDADE ---

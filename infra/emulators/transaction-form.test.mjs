@@ -183,6 +183,6 @@ const beforeDemo = writes;
 await form.saveTransactionForm();
 assert.equal(writes, beforeDemo);
 assert.equal(notices.at(-1).storage, 'memory');
-assert.match(el('trans-feedback').textContent, /Nenhum dado foi salvo na nuvem/);
+assert.equal(el('trans-feedback').textContent, '');
 console.error = originalError;
 console.log('PASS: validação/foco, envio duplo, controles pendentes, erro inline, retry, datas, sessão e demonstração.');

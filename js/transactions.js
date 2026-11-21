@@ -400,14 +400,9 @@ export async function saveTransactionForm(addAnother = false) {
             paymentInput.value = method === 'debit' || db.cards.some(card => card.id === method) ? method : 'debit';
             updateInstallmentForm();
         }
-        showTransactionFeedback(result.storage === 'memory'
-            ? 'Lançamento adicionado à demonstração. Preencha o próximo.'
-            : 'Lançamento salvo. Preencha o próximo.', 'success');
         return;
     }
-    showTransactionFeedback(result.storage === 'memory'
-        ? 'Lançamento adicionado à demonstração. Nenhum dado foi salvo na nuvem.'
-        : 'Lançamento salvo na nuvem.', 'success');
+    showTransactionFeedback();
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     closeTransactionModal();
 

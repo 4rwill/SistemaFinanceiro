@@ -38,7 +38,6 @@ import {
     renderCategoryChips,
     renderSectionChart,
     updateCategoryChart,
-    showToast,
     formatBRL,
     maskCurrency,
     formatForInput,
@@ -65,7 +64,7 @@ import {
 } from './js/navigation.js';
 
 // Permite que o Model acione feedback sem importar View (exceto os hooks)
-setModelHooks({ showToast, updateCalculations });
+setModelHooks({ updateCalculations });
 onSessionChange(() => {
     loadPrivacyPreference();
     updatePrivacyControl();

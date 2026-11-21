@@ -342,8 +342,5 @@ const backup = {
 navigation.handleImport({ value: 'backup.json', files: [{ text: JSON.stringify(backup) }] });
 await importFinished;
 assert.deepEqual(JSON.parse(JSON.stringify(model.db)), backup);
-const { showToast } = await import('../../js/view.js');
-showToast({ storage: 'memory' });
-assert.match(element('toast').innerHTML, /não salvo na nuvem/);
 console.error = originalError;
 console.log('PASS: rollback, retry, concorrência, sessão, handlers de formulários/exclusões/fatura, importação, reset, inicialização e demonstração.');
