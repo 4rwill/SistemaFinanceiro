@@ -60,7 +60,7 @@ const normalizedSearch = value => value.normalize('NFD').replace(/[\u0300-\u036f
 const countLabel = count => `${count} ${count === 1 ? 'compra' : 'compras'}`;
 
 function purchaseSection({ key, title, rows, empty, note }) {
-  const state = purchaseStates.get(key) || { open: key !== 'undated', query: '', category: '', page: 1 };
+  const state = purchaseStates.get(key) || { open: key !== 'undated', searchOpen: false, query: '', category: '', page: 1 };
   purchaseStates.set(key, state);
   const categories = [...new Set(rows.map(({ item }) => purchaseCategory(item)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return `<details id="invoice-purchases-${key}" class="invoice-section invoice-purchases" ${state.open ? 'open' : ''}>
@@ -72,9 +72,12 @@ function purchaseSection({ key, title, rows, empty, note }) {
     <div class="invoice-purchase-content">
       ${note ? `<p>${note}</p>` : ''}
       ${rows.length ? `<div class="invoice-filters">
-        <label>Buscar compras<input type="search" placeholder="Descrição ou categoria" /></label>
         <label>Categoria<select><option value="">Todas as categorias</option>${categories.map(category =>
           `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join('')}</select></label>
+        <button type="button" class="btn-icon invoice-search-toggle" aria-label="Buscar compras" aria-expanded="${state.searchOpen}" aria-controls="invoice-search-${key}">
+          <i class="fas fa-search" aria-hidden="true"></i>
+        </button>
+        <label id="invoice-search-${key}" class="invoice-search-field" ${state.searchOpen ? '' : 'hidden'}>Buscar compras<input type="search" placeholder="Descrição ou categoria" /></label>
       </div>
       <div class="invoice-filter-status" hidden>
         <p role="status" data-purchase-count></p>
@@ -97,6 +100,8 @@ function bindPurchaseSection({ key, rows }) {
   if (!rows.length) return;
 
   const query = section.querySelector('input');
+  const searchToggle = section.querySelector('.invoice-search-toggle');
+  const searchField = query.parentElement;
   const category = section.querySelector('select');
   const clear = section.querySelector('[data-reset-filters]');
   const count = section.querySelector('[data-purchase-count]');
@@ -136,11 +141,27 @@ function bindPurchaseSection({ key, rows }) {
     renderResults();
   }
   query.oninput = filter;
+  searchToggle.onclick = () => {
+    state.searchOpen = !state.searchOpen;
+    searchField.hidden = !state.searchOpen;
+    searchToggle.setAttribute('aria-expanded', String(state.searchOpen));
+    if (state.searchOpen) query.focus();
+    else {
+      query.value = '';
+      filter();
+    }
+  };
+  query.onkeydown = event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    searchToggle.click();
+    searchToggle.focus();
+  };
   category.onchange = filter;
   clear.onclick = () => {
     query.value = category.value = '';
     filter();
-    query.focus();
+    (state.searchOpen ? query : searchToggle).focus();
   };
   previous.onclick = () => { state.page--; renderResults(); results.focus(); };
   next.onclick = () => { state.page++; renderResults(); results.focus(); };
