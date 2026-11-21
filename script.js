@@ -56,7 +56,7 @@ import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch, clearSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice, payInvoiceForPeriod } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
-import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus, markFixedPaid } from './js/transactions.js';
+import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus, markFixedPaid } from './js/transactions.js';
 import { 
     viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange,
     exportData, triggerImport, handleImport, applyFilter, applyFilterFixed, applySort,
@@ -148,7 +148,6 @@ window.togglePrivacyMode = togglePrivacyMode;
 window.refreshActiveViews = refreshActiveViews;
 window.toggleAllMonths = toggleAllMonths;
 window.updateTransactionRecurrenceSummary = updateTransactionRecurrenceSummary;
-window.toggleMethodStyle = toggleMethodStyle;
 
 window.toggleMobileMenu = toggleMobileMenu;
 window.closeMobileMenu = closeMobileMenu;

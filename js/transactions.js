@@ -111,29 +111,18 @@ function configureTransactionForm(type, id, preserveText = false) {
     document.getElementById('field-method').style.display = (type === 'variable') ? 'block' : 'none';
     document.getElementById('field-paid').style.display = (type === 'fixed') ? 'block' : 'none';
 
-    if (type === 'variable' || type === 'fixed') {
-        const cardContainer = document.getElementById('card-options-container');
-        if (cardContainer) {
-            cardContainer.innerHTML = '';
-            if (db.cards && db.cards.length > 0) {
-                db.cards.forEach(card => {
-                    const label = document.createElement('label');
-                    label.className = 'method-opt';
-                    label.innerHTML = `
-                        <input type="radio" name="trans-method" value="${card.id}" onchange="toggleMethodStyle(this)">
-                        <i class="fas fa-credit-card" style="color:${card.color}"></i> ${card.name}
-                    `;
-                    cardContainer.appendChild(label);
-                });
-            }
-        }
-        document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-        const debitInput = document.querySelector('input[value="debit"]');
-        if (debitInput) {
-            debitInput.checked = true;
-            debitInput.parentElement.classList.add('active');
+    const paymentInput = document.getElementById('trans-method');
+    paymentInput.innerHTML = '<option value="debit">Débito</option>';
+    paymentInput.value = 'debit';
+    if (type === 'variable') {
+        for (const card of db.cards) {
+            const option = document.createElement('option');
+            option.value = card.id;
+            option.textContent = card.name;
+            paymentInput.appendChild(option);
         }
     }
+    paymentInput.onchange = updateInstallmentForm;
 
     currentTransType = type;
     currentTransId = id;
@@ -193,13 +182,14 @@ function configureTransactionForm(type, id, preserveText = false) {
             if (type === 'variable') {
                 if (item.date) dateInput.value = item.date;
                 document.getElementById('trans-cat').value = item.cat;
-                const methodToSelect = item.method || 'debit';
-                const radioToCheck = document.querySelector(`input[name="trans-method"][value="${methodToSelect}"]`);
-                if (radioToCheck) {
-                    radioToCheck.checked = true;
-                    document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-                    radioToCheck.parentElement.classList.add('active');
+                const method = item.method || 'debit';
+                if (method !== 'debit' && !db.cards.some(card => card.id === method)) {
+                    const option = document.createElement('option');
+                    option.value = method;
+                    option.textContent = 'Cartão removido';
+                    paymentInput.appendChild(option);
                 }
+                paymentInput.value = method;
             }
             if (type === 'fixed') {
                 dueDayInput.value = item.dueDay ?? '';
@@ -209,14 +199,6 @@ function configureTransactionForm(type, id, preserveText = false) {
         }
     }
     configureInstallmentForm(type, type === 'variable' && id !== null ? getMonths()[m].variable.find(item => item.id === id) : null);
-}
-
-export function toggleMethodStyle(radio) {
-    document.querySelectorAll('.method-opt').forEach(el => el.classList.remove('active'));
-    if (radio.checked) {
-        radio.parentElement.classList.add('active');
-    }
-    updateInstallmentForm();
 }
 
 export function closeTransactionModal() {
@@ -277,8 +259,8 @@ export async function saveTransactionForm(addAnother = false) {
     const desc = document.getElementById('trans-desc').value.trim();
     const val = parseCurrency(document.getElementById('trans-val').value);
 
-    const methodInput = document.querySelector('input[name="trans-method"]:checked');
-    const method = methodInput ? methodInput.value : 'debit';
+    const methodInput = document.getElementById('trans-method');
+    const method = methodInput.value || 'debit';
     const date = document.getElementById('trans-date').value;
     const dueDay = document.getElementById('trans-due-day').value;
 
@@ -414,12 +396,9 @@ export async function saveTransactionForm(addAnother = false) {
         if (type === 'variable') {
             const dateInput = document.getElementById('trans-date');
             if (date >= dateInput.min && date <= dateInput.max) dateInput.value = date;
-            const paymentInput = [...document.querySelectorAll('input[name="trans-method"]')]
-                .find(input => input.value === method);
-            if (paymentInput) {
-                paymentInput.checked = true;
-                toggleMethodStyle(paymentInput);
-            }
+            const paymentInput = document.getElementById('trans-method');
+            paymentInput.value = method === 'debit' || db.cards.some(card => card.id === method) ? method : 'debit';
+            updateInstallmentForm();
         }
         showTransactionFeedback(result.storage === 'memory'
             ? 'Lançamento adicionado à demonstração. Preencha o próximo.'

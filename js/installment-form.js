@@ -36,7 +36,7 @@ export function wantsInstallments(card) {
 export function updateInstallmentForm() {
   const field = el('field-installments');
   if (!field) return;
-  const method = document.querySelector('input[name="trans-method"]:checked')?.value;
+  const method = el('trans-method').value;
   const card = variablePurchase && db.cards.find(item => item.id === method);
   const enabled = Boolean(card && !originalPurchase?.invoicePayment);
   field.hidden = !enabled;

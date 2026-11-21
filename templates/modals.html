@@ -225,14 +225,10 @@
     </div>
 
     <div class="form-group" id="field-method" style="display: none;">
-      <label>Forma de Pagamento</label>
-      <div class="method-selector">
-        <label class="method-opt active">
-          <input type="radio" name="trans-method" value="debit" checked onchange="toggleMethodStyle(this)" />
-          <i class="fas fa-wallet"></i> Débito
-        </label>
-        <div id="card-options-container" style="display: contents;"></div>
-      </div>
+      <label for="trans-method">Forma de pagamento</label>
+      <select id="trans-method" class="input-clean installment-input">
+        <option value="debit">Débito</option>
+      </select>
     </div>
 
     <div class="form-group" id="field-installments" hidden>
