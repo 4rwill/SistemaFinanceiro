@@ -924,15 +924,16 @@ select option {
 .delete-undo {
     position: fixed; bottom: calc(92px + env(safe-area-inset-bottom)); right: 12px;
     display: flex; align-items: center; gap: 10px; padding: 2px 6px 2px 12px;
-    z-index: 2100; background: #1e293b; border: var(--border); border-radius: 10px;
-    box-shadow: 0 4px 16px #0006; color: var(--text-main); font-size: .85rem; overflow-wrap: anywhere;
+    z-index: 2100; background: var(--primary); border: 1px solid var(--primary); border-radius: 10px;
+    box-shadow: 0 4px 16px #0008; color: #171209; font-size: .85rem; overflow-wrap: anywhere;
 }
 .delete-undo[hidden] { display: none; }
 .delete-undo button {
     flex: 0 0 auto; padding: 0 8px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer;
+    background: #171209; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer;
 }
-.delete-undo button:hover { background: #ffffff10; }
+.delete-undo button:hover { background: #38280c; }
+.delete-undo button:focus-visible { outline-color: #171209; outline-offset: 2px; }
 
 .form-feedback {
     color: var(--text-muted);
