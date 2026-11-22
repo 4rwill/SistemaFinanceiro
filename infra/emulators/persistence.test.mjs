@@ -35,18 +35,14 @@ const element = id => {
   return elements.get(id);
 };
 const checks = new Map();
-let paymentOptions = [];
 globalThis.document = {
   getElementById: element,
   createElement: () => new Element(),
   querySelectorAll: selector => {
     if (selector === '.month-check input') return [...checks.values()];
-    if (selector === 'input[name="trans-method"]') return paymentOptions;
     return [];
   },
   querySelector: selector => {
-    if (selector === 'input[name="trans-method"]:checked') return paymentOptions.find(input => input.checked);
-    if (selector === 'input[value="debit"]') return paymentOptions.find(input => input.value === 'debit');
     const month = selector.match(/value="([a-z]+)"/);
     return selector.startsWith('.month-check') ? checks.get(month?.[1]) : null;
   },
@@ -158,11 +154,10 @@ assert.equal(model.getMonths()[month].income.length, 1);
 assert(!element('trans-modal-overlay').classList.contains('open'));
 
 // A sequência mantém data e cartão só após confirmação e limpa o restante.
-const debit = Object.assign(new Element(), { value: 'debit', parentElement: new Element() });
-const credit = Object.assign(new Element(), { value: 'test-card', parentElement: new Element() });
-paymentOptions = [debit, credit];
+const credit = { id: 'test-card', name: 'Cartão parcelado', closing: 20, limit: 1000 };
+model.db.cards.push(credit);
 transactions.openTransactionModal('variable');
-debit.checked = false; credit.checked = true;
+element('trans-method').value = credit.id;
 const customDate = element('trans-date').min.replace(/01$/, '12');
 element('trans-date').value = customDate;
 element('trans-desc').value = 'Compra de teste';
@@ -176,13 +171,57 @@ writeError = null;
 await transactions.saveTransactionForm(true);
 assert(element('trans-modal-overlay').classList.contains('open'));
 assert.equal(element('trans-date').value, customDate);
-assert(credit.checked);
+assert.equal(element('trans-method').value, credit.id);
 for (const id of ['trans-desc', 'trans-val', 'trans-cat']) assert.equal(element(id).value, '');
 const savedPurchase = model.getMonths()[month].variable.pop();
-assert.equal(savedPurchase.method, credit.value);
+assert.equal(savedPurchase.method, credit.id);
 assert.equal(savedPurchase.date, customDate);
 assert.equal(Object.hasOwn(savedPurchase, 'dueDate'), false);
-paymentOptions = [];
+
+// Compra parcelada tem um único registro. Falha e clique duplo não duplicam o plano.
+transactions.openTransactionModal('variable');
+element('trans-method').value = credit.id;
+element('trans-card-kind').value = 'installments';
+element('trans-installment-count').value = '3';
+element('trans-date').value = customDate;
+element('trans-desc').value = 'Notebook';
+element('trans-val').value = '100,00';
+const beforeInstallments = structuredClone(model.db);
+writeError = Error('Falha simulada');
+await transactions.saveTransactionForm();
+assert.deepEqual(model.db, beforeInstallments);
+assert.equal(element('trans-installment-count').value, '3');
+writeError = null;
+let finishInstallmentWrite;
+deferredWrite = new Promise(resolve => { finishInstallmentWrite = resolve; });
+const savingInstallment = transactions.saveTransactionForm();
+await transactions.saveTransactionForm();
+assert.equal(model.getMonths()[month].variable.length, 1);
+finishInstallmentWrite(); await savingInstallment; deferredWrite = null;
+const savedInstallments = model.getMonths()[month].variable[0];
+assert.equal(savedInstallments.val, 100);
+assert.deepEqual(savedInstallments.installments.map(part => part.val), [33.34, 33.33, 33.33]);
+const { captureDeletion, deleteTransaction, restoreTransaction } = await import('../../js/deletion-service.js');
+const target = captureDeletion(month, 'variable', 0);
+const paidCycle = savedInstallments.installments[0];
+model.getMonths()[month].variable.push({ method: 'debit', val: 1,
+  invoicePayment: { cardId: credit.id, year: paidCycle.year, month: paidCycle.month } });
+await assert.rejects(deleteTransaction(target), /pagamento/);
+model.getMonths()[month].variable.pop();
+await deleteTransaction(target);
+assert.equal(model.getMonths()[month].variable.length, 0);
+await restoreTransaction(target);
+assert.deepEqual(model.getMonths()[month].variable[0], savedInstallments);
+transactions.openTransactionModal('variable', savedInstallments.id);
+element('trans-method').value = credit.id;
+element('trans-card-kind').value = 'single';
+element('trans-date').value = customDate;
+element('trans-val').value = '120,00';
+await transactions.saveTransactionForm();
+assert.equal(model.getMonths()[month].variable[0].val, 120);
+assert.equal(Object.hasOwn(model.getMonths()[month].variable[0], 'installments'), false);
+model.getMonths()[month].variable.length = 0;
+model.db.cards = model.db.cards.filter(item => item.id !== credit.id);
 
 // Edição e replicação de fixas: rollback abrange todos os meses.
 transactions.openTransactionModal('fixed');
@@ -293,15 +332,15 @@ assert(!messages.at(-1).includes('salvos na nuvem com sucesso'));
 const backup = {
   years: { 2028: { months: { fevereiro: {
     fixed: [{ desc: 'Com vencimento', dueDay: 31 }, { desc: 'Legado' }],
-    variable: [{ date: '2028-02-29', dueDate: '2028-03-05' }], income: [],
+    variable: [{ date: '2028-02-29', dueDate: '2028-03-05' }, {
+      id: 81, method: 'card-imported', date: '2028-02-20', val: 100,
+      installments: [{ year: 2028, month: 1, number: 1, val: 50 }, { year: 2028, month: 2, number: 2, val: 50 }],
+    }], income: [],
   } } } },
   cards: [{ closing: '25', dueDay: 5 }, { closing: '20' }], goals: [],
 };
 navigation.handleImport({ value: 'backup.json', files: [{ text: JSON.stringify(backup) }] });
 await importFinished;
 assert.deepEqual(JSON.parse(JSON.stringify(model.db)), backup);
-const { showToast } = await import('../../js/view.js');
-showToast({ storage: 'memory' });
-assert.match(element('toast').innerHTML, /não salvo na nuvem/);
 console.error = originalError;
 console.log('PASS: rollback, retry, concorrência, sessão, handlers de formulários/exclusões/fatura, importação, reset, inicialização e demonstração.');

@@ -78,7 +78,6 @@ export function clearFinancialViews() {
   }
   const toast = document.getElementById('toast');
   if (toast) {
-    clearTimeout(toastTimer);
     toast.classList.remove('show');
     toast.textContent = '';
   }
@@ -141,22 +140,6 @@ export function escapeHTML(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
-}
-
-let toastTimer;
-export function showToast({ storage = 'cloud' } = {}) {
-  const t = document.getElementById('toast');
-  if (t) {
-    t.innerHTML = storage === 'memory'
-      ? '<i class="fas fa-desktop"></i> Alterado na demonstração; não salvo na nuvem'
-      : '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      t.classList.remove('show');
-      t.textContent = '';
-    }, 5000);
-  }
 }
 
 // --- MODO PRIVACIDADE ---
@@ -287,7 +270,7 @@ function renderPaymentAgenda() {
   const { through, dated, undated } = paymentAgenda(db);
   const items = [...dated, ...undated];
   document.getElementById('payment-agenda-horizon').textContent =
-    `Atrasados e próximos 30 dias, até ${formatDueDate(through)}. A agenda usa a data de hoje.`;
+    `Vencimentos até ${formatDueDate(through)} e pagamentos atrasados`;
   document.getElementById('payment-agenda-empty').hidden = items.length > 0;
 
   const hadFocus = list.contains(document.activeElement);
@@ -295,14 +278,14 @@ function renderPaymentAgenda() {
     const invoice = item.type === 'invoice';
     const period = MONTHS[item.month].replace('marco', 'março');
     const kind = invoice ? 'Fatura' : 'Despesa fixa';
-    const due = item.dueDate ? ` · ${formatDueDate(item.dueDate)}` : '';
+    const due = item.dueDate ? `<time datetime="${item.dueDate}">${formatDueDate(item.dueDate)}</time>` : '';
     const description = escapeHTML(item.description || kind);
     const action = invoice ? 'Pagar fatura' : 'Marcar como paga';
-    return `<li class="agenda-item">
+    return `<li class="agenda-item${due ? '' : ' agenda-item-undated'}">
+      ${due}
       <div class="agenda-item-info">
         <strong>${description}</strong>
         <small>${kind} · ${period} de ${item.year}</small>
-        <span class="agenda-status${item.status === 'Vencido' ? ' agenda-overdue' : ''}">${item.status}${due}</span>
       </div>
       <div class="agenda-item-action">
         <strong>${formatBRL(item.value)}</strong>
@@ -311,12 +294,21 @@ function renderPaymentAgenda() {
     </li>`;
   };
 
+  const groups = [
+    { status: 'Vencido', label: 'Atrasados', tone: 'overdue', rows: [] },
+    { status: 'Vence hoje', label: 'Vence hoje', tone: 'today', rows: [] },
+    { status: 'A vencer', label: 'Próximos vencimentos', tone: 'upcoming', rows: [] },
+  ];
+  dated.forEach((item, index) => groups.find(group => group.status === item.status).rows.push(row(item, index)));
   const showUndated = list.querySelector('details')?.open;
-  list.innerHTML = `${dated.length ? `<ul class="agenda-list">${dated.map(row).join('')}</ul>` : ''}
-    ${undated.length ? `<details ${showUndated ? 'open' : ''}>
-      <summary>Sem vencimento (${undated.length})</summary>
-      <p>Cadastre um vencimento na despesa ou no cartão para incluir estes pagamentos no calendário.</p>
-      <ul class="agenda-list">${undated.map((item, index) => row(item, dated.length + index)).join('')}</ul>
+  list.innerHTML = `${groups.filter(group => group.rows.length).map(group => `
+    <div class="agenda-group agenda-${group.tone}">
+      <h4 class="agenda-group-title">${group.label}</h4>
+      <ul class="agenda-list" role="list">${group.rows.join('')}</ul>
+    </div>`).join('')}
+    ${undated.length ? `<details class="agenda-group agenda-undated" ${showUndated ? 'open' : ''}>
+      <summary class="agenda-group-title">Sem vencimento <span>${undated.length}</span></summary>
+      <ul class="agenda-list" role="list">${undated.map((item, index) => row(item, dated.length + index)).join('')}</ul>
     </details>` : ''}`;
 
   list.querySelectorAll('[data-agenda-index]').forEach(button => {
@@ -332,7 +324,7 @@ function renderPaymentAgenda() {
       }
     };
   });
-  if (hadFocus) document.getElementById('payment-agenda-title').focus();
+  if (hadFocus) document.getElementById('payment-agenda-toggle').focus();
 }
 
 export function renderDashboard() {

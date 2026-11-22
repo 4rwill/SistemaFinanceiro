@@ -15,7 +15,10 @@ class Element {
   setAttribute(key, value) { this.attributes.set(key, value); }
   getAttribute(key) { return this.attributes.get(key); }
   removeAttribute(key) { this.attributes.delete(key); }
-  addEventListener(type, listener) { this.listeners.set(type, listener); }
+  addEventListener(type, listener) {
+    const previous = this.listeners.get(type);
+    this.listeners.set(type, (...args) => { previous?.(...args); listener(...args); });
+  }
   focus() { document.activeElement = this; }
   appendChild() {}
   querySelectorAll() { return controls; }
@@ -70,8 +73,9 @@ viewportListeners.get('resize')();
 assert.equal(fields.scrollTop, 86);
 assert.equal(el('trans-modal-overlay').style['--transaction-viewport-height'], '420px');
 assert(el('trans-modal-overlay').classList.contains('keyboard-open'));
-form.toggleTransactionCategory();
 assert.equal(el('trans-category-toggle').getAttribute('aria-expanded'), 'true');
+form.toggleTransactionCategory();
+assert.equal(el('trans-category-toggle').getAttribute('aria-expanded'), 'false');
 form.closeTransactionModal();
 assert.equal(document.activeElement, trigger);
 mobile = false;
@@ -179,6 +183,6 @@ const beforeDemo = writes;
 await form.saveTransactionForm();
 assert.equal(writes, beforeDemo);
 assert.equal(notices.at(-1).storage, 'memory');
-assert.match(el('trans-feedback').textContent, /Nenhum dado foi salvo na nuvem/);
+assert.equal(el('trans-feedback').textContent, '');
 console.error = originalError;
 console.log('PASS: validação/foco, envio duplo, controles pendentes, erro inline, retry, datas, sessão e demonstração.');

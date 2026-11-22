@@ -34,7 +34,14 @@ O novo campo opcional é preservado pelo backup JSON e pelo `setDb()`. Dados ant
 - As listas de compras podem ser recolhidas, buscadas por descrição ou categoria e filtradas por categoria. A paginação usa até 20 compras por página. Filtros e paginação afetam somente as linhas exibidas.
 - A dívida total e o limite disponível mostram a posição acumulada até o fim do mês selecionado. Um pagamento com vínculo explícito abate a fatura indicada mesmo se registrado em outro mês. Para a posição acumulada, vale o mês em que a saída de caixa foi lançada.
 - Datas ausentes, inválidas ou incompatíveis com o mês de registro ficam em **Compras sem ciclo** e seguem na dívida. Pagamentos reconhecíveis como pagamentos de fatura, mas sem vínculo confiável, permanecem como saídas de caixa e aparecem em **Pagamentos sem associação** no mês em que foram lançados. Metadados com mês/ano inválido também ficam sem associação.
-- Quando a compra já tem `installment: { number, total }` com número e quantidade válidos, o detalhe exibe **parcela N de M**. O cadastro e a distribuição das parcelas pertencem à #49.
+- O detalhe exibe **parcela N de M** e permite consultar os demais ciclos e valores em **Ver parcelas**. Registros antigos com `installment: { number, total }` continuam com sua identificação original.
+
+### Compras parceladas
+
+- No formulário de gasto variável, selecione um cartão e **Parcelada**. Informe o total e a data da compra. O limite é de 2 a 36 parcelas inteiras, com pelo menos R$ 0,01 por parcela. O total é dividido em centavos e o resto é distribuído de um em um às primeiras parcelas.
+- Cada compra ocupa um registro na Gestão Mensal e no backup. O ID, a data e o total são os da compra original. O campo opcional `installments` guarda objetos `{ year, month, number, val }`, com mês de 0 a 11 e número começando em 1. O primeiro ciclo usa o fechamento vigente no cadastro e os seguintes são consecutivos. Uma mudança posterior no fechamento mantém os ciclos emitidos.
+- A dívida acumulada, o limite disponível e o saldo comprometido consideram o total no mês da compra. A agenda e as faturas consideram apenas a parcela do ciclo. Cada pagamento é registrado uma vez como saída de caixa e reduz a dívida total.
+- Edição e exclusão valem para a compra inteira. **Desfazer** restaura a compra com as mesmas parcelas. Se qualquer fatura do plano já recebeu pagamento associado, o app protege a compra contra edição e exclusão. Novos planos também evitam incluir parcelas em faturas já quitadas.
 
 ## Exemplo conferido
 

@@ -170,11 +170,13 @@
     <p id="trans-privacy-note" class="privacy-edit-note" hidden>O valor real aparece durante a edição.</p>
     <div class="form-group">
       <label for="trans-kind">Tipo de lançamento</label>
-      <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
-        <option value="variable">Gasto variável</option>
-        <option value="fixed">Despesa fixa</option>
-        <option value="income">Entrada</option>
-      </select>
+      <div class="transaction-select">
+        <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
+          <option value="variable">Gasto variável</option>
+          <option value="fixed">Despesa fixa</option>
+          <option value="income">Entrada</option>
+        </select>
+      </div>
     </div>
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
@@ -225,30 +227,57 @@
     </div>
 
     <div class="form-group" id="field-method" style="display: none;">
-      <label>Forma de Pagamento</label>
-      <div class="method-selector">
-        <label class="method-opt active">
-          <input type="radio" name="trans-method" value="debit" checked onchange="toggleMethodStyle(this)" />
-          <i class="fas fa-wallet"></i> Débito
-        </label>
-        <div id="card-options-container" style="display: contents;"></div>
+      <label for="trans-method">Forma de pagamento</label>
+      <div class="transaction-select">
+        <select id="trans-method" class="input-clean installment-input">
+          <option value="debit">Débito</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group" id="field-installments" hidden>
+      <div class="transaction-installment-fields">
+        <div>
+          <label for="trans-card-kind">Compra no cartão</label>
+          <div class="transaction-select">
+            <select id="trans-card-kind" class="input-clean installment-input">
+              <option value="single">À vista</option>
+              <option value="installments">Parcelada</option>
+            </select>
+          </div>
+        </div>
+        <div id="trans-installment-quantity" inert>
+          <label for="trans-installment-count">Nº de parcelas</label>
+          <input type="number" inputmode="numeric" id="trans-installment-count" min="2" step="1" class="input-clean installment-input" aria-describedby="trans-installment-count-error" />
+        </div>
+      </div>
+      <div id="trans-installment-options" hidden>
+        <p id="trans-installment-count-error" class="field-error"></p>
+        <p id="trans-installment-scope" class="kpi-help" hidden>As alterações valem para a compra inteira.</p>
+        <details id="trans-installment-preview" open hidden>
+          <summary id="trans-installment-summary"></summary>
+          <p id="trans-installment-rounding" class="kpi-help" hidden>As primeiras parcelas recebem os centavos restantes da divisão. A soma é o valor total da compra.</p>
+          <ol id="trans-installment-rows" class="installment-rows"></ol>
+        </details>
       </div>
     </div>
 
     <div class="form-group" id="field-cat" style="display: none;">
-      <button type="button" id="trans-category-toggle" aria-controls="trans-category-content" aria-expanded="false" onclick="toggleTransactionCategory()">
-        Categoria <i class="fas fa-chevron-down" aria-hidden="true"></i>
+      <button type="button" id="trans-category-toggle" aria-controls="trans-category-content" aria-expanded="true" onclick="toggleTransactionCategory()">
+        Categoria
       </button>
       <div id="trans-category-content">
-      <label for="trans-cat">Categoria</label>
-      <input
-        type="text"
-        id="trans-cat"
-        class="input-clean"
-        placeholder="Selecione ou digite..."
-        style="border-bottom: 1px solid #334155; padding: 10px 0;"
-      />
-      <div id="category-chips-container" class="category-chips"></div>
+        <div class="transaction-category-inner">
+          <input
+            type="text"
+            id="trans-cat"
+            aria-labelledby="trans-category-toggle"
+            class="input-clean"
+            placeholder="Selecione ou digite..."
+            style="border-bottom: 1px solid #334155; padding: 10px 0;"
+          />
+          <div id="category-chips-container" class="category-chips"></div>
+        </div>
       </div>
     </div>
 
@@ -468,8 +497,7 @@
 </div>
 <section id="delete-undo" class="delete-undo" hidden aria-label="Exclusão de lançamento">
   <div role="status" aria-live="polite" aria-atomic="true"><span id="delete-undo-message"></span></div>
-  <small id="delete-undo-time"></small>
-  <button type="button" id="delete-undo-button" class="btn-save">Desfazer</button>
+  <button type="button" id="delete-undo-button">Desfazer</button>
 </section>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

@@ -1,7 +1,7 @@
 import { getSessionRevision } from './model.js';
 import { isCalendarDate, isCalendarDay } from './due-dates.js';
 
-const fieldIds = ['trans-desc', 'trans-val', 'trans-date', 'trans-due-day'];
+const fieldIds = ['trans-desc', 'trans-val', 'trans-date', 'trans-due-day', 'trans-installment-count'];
 const boundFields = new WeakSet();
 let pending = null;
 
@@ -64,6 +64,10 @@ export function validateTransaction({ description, value, type, dueDay }) {
   if (type === 'fixed' && (document.getElementById('trans-due-day')?.validity?.badInput || (dueDay && !isCalendarDay(dueDay)))) {
     errors.push(['trans-due-day', 'Informe um dia inteiro entre 1 e 31.']);
   }
+  return showFieldErrors(errors);
+}
+
+export function showFieldErrors(errors) {
   errors.forEach(([id, message]) => {
     document.getElementById(id).setAttribute('aria-invalid', 'true');
     document.getElementById(`${id}-error`).textContent = message;

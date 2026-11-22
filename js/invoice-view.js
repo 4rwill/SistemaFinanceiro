@@ -34,11 +34,20 @@ function purchaseDescription(item) {
   return description;
 }
 
-function invoiceRow(description, secondary, date, value) {
+function installmentDetails(item) {
+  const parts = item.installment?.schedule || [];
+  if (!parts.length) return '';
+  return `<details class="invoice-installments"><summary>Ver parcelas</summary><ol class="installment-rows">${parts.map(part =>
+    `<li${part.number === item.installment?.number ? ' aria-current="true"' : ''}>
+      <span>${part.number} de ${parts.length} · ${periodLabel(part.year, part.month)}</span><strong>${formatBRL(part.val)}</strong></li>`).join('')}</ol></details>`;
+}
+
+function invoiceRow(description, secondary, date, value, extra = '') {
   return `<li class="invoice-entry">
     <span class="invoice-entry-date">${escapeHTML(date)}</span>
-    <span class="invoice-entry-details"><strong>${escapeHTML(description)}</strong><small>${escapeHTML(secondary)}</small></span>
+    <div class="invoice-entry-details"><strong>${escapeHTML(description)}</strong><small>${escapeHTML(secondary)}</small></div>
     <strong class="invoice-entry-value">${formatBRL(value)}</strong>
+    ${extra}
   </li>`;
 }
 
@@ -51,7 +60,7 @@ const normalizedSearch = value => value.normalize('NFD').replace(/[\u0300-\u036f
 const countLabel = count => `${count} ${count === 1 ? 'compra' : 'compras'}`;
 
 function purchaseSection({ key, title, rows, empty, note }) {
-  const state = purchaseStates.get(key) || { open: key !== 'undated', query: '', category: '', page: 1 };
+  const state = purchaseStates.get(key) || { open: key !== 'undated', searchOpen: false, query: '', category: '', page: 1 };
   purchaseStates.set(key, state);
   const categories = [...new Set(rows.map(({ item }) => purchaseCategory(item)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return `<details id="invoice-purchases-${key}" class="invoice-section invoice-purchases" ${state.open ? 'open' : ''}>
@@ -63,9 +72,12 @@ function purchaseSection({ key, title, rows, empty, note }) {
     <div class="invoice-purchase-content">
       ${note ? `<p>${note}</p>` : ''}
       ${rows.length ? `<div class="invoice-filters">
-        <label>Buscar compras<input type="search" placeholder="Descrição ou categoria" /></label>
         <label>Categoria<select><option value="">Todas as categorias</option>${categories.map(category =>
           `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join('')}</select></label>
+        <button type="button" class="btn-icon invoice-search-toggle" aria-label="Buscar compras" aria-expanded="${state.searchOpen}" aria-controls="invoice-search-${key}">
+          <i class="fas fa-search" aria-hidden="true"></i>
+        </button>
+        <label id="invoice-search-${key}" class="invoice-search-field" ${state.searchOpen ? '' : 'hidden'}>Buscar compras<input type="search" placeholder="Descrição ou categoria" /></label>
       </div>
       <div class="invoice-filter-status" hidden>
         <p role="status" data-purchase-count></p>
@@ -88,6 +100,8 @@ function bindPurchaseSection({ key, rows }) {
   if (!rows.length) return;
 
   const query = section.querySelector('input');
+  const searchToggle = section.querySelector('.invoice-search-toggle');
+  const searchField = query.parentElement;
   const category = section.querySelector('select');
   const clear = section.querySelector('[data-reset-filters]');
   const count = section.querySelector('[data-purchase-count]');
@@ -112,7 +126,7 @@ function bindPurchaseSection({ key, rows }) {
     state.page = page;
     count.textContent = pages > 1 ? `${start}–${end} de ${countLabel(total)}` : countLabel(total);
     results.innerHTML = total ? `<ul class="invoice-entries" role="list">${items.map(({ item, date }) =>
-      invoiceRow(purchaseDescription(item), purchaseCategory(item), date, item.val)).join('')}</ul>` : '<p>Nenhuma compra encontrada para estes filtros.</p>';
+      invoiceRow(purchaseDescription(item), purchaseCategory(item), date, item.val, installmentDetails(item))).join('')}</ul>` : '<p>Nenhuma compra encontrada para estes filtros.</p>';
     const hasFilters = Boolean(state.query || state.category);
     clear.hidden = !hasFilters;
     filterStatus.hidden = !hasFilters && pages === 1;
@@ -127,11 +141,49 @@ function bindPurchaseSection({ key, rows }) {
     renderResults();
   }
   query.oninput = filter;
+  let searchAnimation;
+  searchToggle.onclick = () => {
+    const height = searchField.getBoundingClientRect().height;
+    const opacity = searchField.hidden ? 0 : Number(getComputedStyle(searchField).opacity);
+    const marginTop = searchField.hidden ? '-10px' : getComputedStyle(searchField).marginTop;
+    searchAnimation?.cancel();
+    state.searchOpen = !state.searchOpen;
+    searchToggle.setAttribute('aria-expanded', String(state.searchOpen));
+    searchField.inert = !state.searchOpen;
+    searchField.hidden = false;
+    if (state.searchOpen) query.focus({ preventScroll: true });
+    else {
+      if (searchField.contains(document.activeElement)) searchToggle.focus({ preventScroll: true });
+      query.value = '';
+      filter();
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      searchField.hidden = !state.searchOpen;
+      return;
+    }
+    const animation = searchField.animate([
+      { height: `${height}px`, opacity, marginTop, overflow: 'hidden' },
+      { height: state.searchOpen ? `${searchField.getBoundingClientRect().height}px` : '0px',
+        opacity: state.searchOpen ? 1 : 0, marginTop: state.searchOpen ? '0px' : '-10px', overflow: 'hidden' },
+    ], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+    searchAnimation = animation;
+    animation.onfinish = () => {
+      if (searchAnimation !== animation) return;
+      searchField.hidden = !state.searchOpen;
+      searchAnimation = null;
+    };
+  };
+  query.onkeydown = event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    searchToggle.click();
+    searchToggle.focus();
+  };
   category.onchange = filter;
   clear.onclick = () => {
     query.value = category.value = '';
     filter();
-    query.focus();
+    (state.searchOpen ? query : searchToggle).focus();
   };
   previous.onclick = () => { state.page--; renderResults(); results.focus(); };
   next.onclick = () => { state.page++; renderResults(); results.focus(); };
