@@ -40,8 +40,6 @@ export function updateInstallmentForm() {
   const card = variablePurchase && db.cards.find(item => item.id === method);
   const enabled = Boolean(card && !originalPurchase?.invoicePayment);
   field.hidden = !enabled;
-  const label = el('trans-value-label');
-  if (label) label.textContent = enabled ? 'Valor total da compra (R$)' : 'Valor (R$)';
   const wants = enabled && wantsInstallments(card);
   el('trans-installment-options').hidden = !wants;
   const parts = wants ? readInstallments(card, parseCurrency(el('trans-val').value), el('trans-date').value) : null;

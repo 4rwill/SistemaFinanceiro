@@ -705,19 +705,7 @@ select option {
 .installment-rows > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 6px 0; border-top: var(--border); }
 .installment-rows > li[aria-current] { color: var(--primary); }
 .invoice-installments { grid-column: 1 / -1; margin-top: 4px; color: var(--text-muted); }
-@media (width > 360px) {
-    .transaction-main-fields {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(108px, 30%);
-        column-gap: 12px;
-    }
-    .transaction-main-fields > .form-group {
-        display: grid;
-        grid-row: span 3;
-        grid-template-rows: subgrid;
-        align-items: start;
-    }
-}
+.transaction-main-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(108px, 30%); gap: 12px; }
 #trans-modal-overlay #trans-feedback { margin: 0; padding: 4px 20px; }
 #trans-modal-overlay #trans-feedback:empty { padding-block: 0; }
 #trans-modal-overlay .transaction-form-actions {
@@ -870,6 +858,7 @@ select option {
 }
 #field-months .recurrence-toggle-all:hover { text-decoration: underline; }
 @media (max-width: 360px) {
+    .transaction-main-fields { grid-template-columns: 1fr; gap: 0; }
     #trans-modal-overlay .transaction-form-actions > button { padding-inline: 7px; }
 }
 
