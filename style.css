@@ -907,13 +907,28 @@ select option {
 .view-state-inline { margin: 12px 0; padding: 14px; }
 .transaction-due { display: block; margin-top: 4px; font-size: .75rem; }
 .payment-agenda { border-style: solid; }
-.agenda-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.agenda-heading { display: block; border-radius: 8px; }
+.agenda-heading::-webkit-details-marker { display: none; }
 .agenda-heading-icon {
     display: grid; place-items: center; flex: 0 0 42px; height: 42px;
     border-radius: 10px; background: #fbbf2414; color: var(--primary);
 }
-.agenda-heading h3 { margin: 0; font-size: 1.1rem; }
-.agenda-heading p { margin: 3px 0 0; font-size: .8rem; }
+.agenda-heading h3 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 1.1rem; }
+.agenda-heading-text { flex: 1; min-width: 0; }
+#payment-agenda-horizon {
+    display: block;
+    margin-top: 3px;
+    color: var(--text-muted);
+    font-size: .8rem;
+    font-weight: normal;
+    line-height: 1.5;
+}
+.agenda-chevron { color: var(--text-muted); }
+.agenda-disclosure[open] > .agenda-heading .agenda-chevron { rotate: 180deg; }
+.agenda-content { padding-top: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+    .agenda-chevron { transition: rotate 200ms ease; }
+}
 #payment-agenda-list { display: grid; gap: 12px; }
 .agenda-group { border: var(--border); border-radius: 10px; background: var(--bg-body); }
 .agenda-group-title { margin: 0; padding: 9px 12px; font-size: .85rem; font-weight: 600; }

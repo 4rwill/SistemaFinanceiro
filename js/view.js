@@ -324,7 +324,7 @@ function renderPaymentAgenda() {
       }
     };
   });
-  if (hadFocus) document.getElementById('payment-agenda-title').focus();
+  if (hadFocus) document.getElementById('payment-agenda-toggle').focus();
 }
 
 export function renderDashboard() {
