@@ -6,7 +6,7 @@ import { requestDeletion } from './deletion-controller.js';
 import { openDialog, closeDialog } from './modal.js';
 import { showEditPrivacyNotice } from './privacy.js';
 import { renderCategoryChips, formatForInput, parseCurrency, scrollToAndHighlight } from './view.js';
-import { hasInstallmentPayments, hasSettledInstallmentCycle } from './finance.js';
+import { hasInstallmentPayments, hasSettledInstallmentCycle, isExternalInvoicePayment } from './finance.js';
 import { installmentSchedule, INSTALLMENT_PAYMENT_LOCK, MAX_INSTALLMENTS } from './installments.js';
 import { configureInstallmentForm, readInstallments, updateInstallmentForm, wantsInstallments } from './installment-form.js';
 import {
@@ -121,6 +121,7 @@ function configureTransactionForm(type, id, preserveText = false) {
     const paymentInput = document.getElementById('trans-method');
     paymentInput.innerHTML = '<option value="debit">Débito</option>';
     paymentInput.value = 'debit';
+    paymentInput.disabled = false;
     if (type === 'variable') {
         for (const card of db.cards) {
             const option = document.createElement('option');
@@ -190,6 +191,10 @@ function configureTransactionForm(type, id, preserveText = false) {
                 if (item.date) dateInput.value = item.date;
                 document.getElementById('trans-cat').value = item.cat;
                 const method = item.method || 'debit';
+                if (isExternalInvoicePayment(item) && method === 'debit') {
+                    paymentInput.disabled = true;
+                    paymentInput.innerHTML = '<option value="debit">Pago por fora do app</option>';
+                }
                 if (method !== 'debit' && !db.cards.some(card => card.id === method)) {
                     const option = document.createElement('option');
                     option.value = method;

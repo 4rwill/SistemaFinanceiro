@@ -1,27 +1,37 @@
-import { monthlySummary } from './finance.js';
+import { isExternalInvoicePayment, monthlySummary } from './finance.js';
 // pdf-generator.js — Módulo responsável pela geração de relatórios PDF
-import { db, MONTHS, selectedYear, getMonths } from './model.js';
+import { db, MONTHS, selectedYear, getSessionRevision } from './model.js';
 import { confirmUnmaskedExport, formatCurrency } from './privacy.js';
+import { loadExternalScript } from './external-script.js';
+
+const jsPdfScript = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const autoTableScript = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js';
 
 // --- GERAÇÃO DE RELATÓRIO PDF CORPORATIVO (DESIGN PREMIUM) ---
-export function generatePDF() {
-    if (!confirmUnmaskedExport('relatório PDF')) return;
+export async function generatePDF() {
     const btn = document.getElementById('btn-export-pdf');
+    if (btn.disabled) return;
+    if (!confirmUnmaskedExport('relatório PDF')) return;
+    const revision = getSessionRevision();
+    const year = selectedYear;
+    const currentMonth = document.getElementById('month-select').value;
     const originalText = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando Relatório...';
     btn.disabled = true;
 
     try {
+        await loadExternalScript(jsPdfScript);
+        await loadExternalScript(autoTableScript);
+        if (revision !== getSessionRevision()) return;
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
 
-        const currentMonth = document.getElementById('month-select').value;
         const mesCapitalizado = currentMonth === 'marco' ? 'Março' : currentMonth.charAt(0).toUpperCase() + currentMonth.slice(1);
-        const data = getMonths()[currentMonth];
+        const data = db.years[year].months[currentMonth];
 
         // --- CÁLCULOS DO RESUMO (Com Histórico e Cartões) ---
         const currentIndex = MONTHS.indexOf(currentMonth);
-        const totals = monthlySummary(db, selectedYear, currentIndex);
+        const totals = monthlySummary(db, year, currentIndex);
         const previousBalanceReal = totals.previousBalance;
         const currentInc = totals.income;
         const currentExpPaid = totals.cashExpenses;
@@ -133,13 +143,17 @@ export function generatePDF() {
             currentY = doc.lastAutoTable.finalY + 10;
         }
 
-        // TABELA 3: GASTOS VARIÁVEIS
-        if (data.variable.length > 0) {
+        const variableSections = [
+            ['GASTOS VARIÁVEIS', data.variable.filter(item => !isExternalInvoicePayment(item))],
+            ['FATURAS PAGAS POR FORA DO APP', data.variable.filter(isExternalInvoicePayment)],
+        ];
+        for (const [heading, rows] of variableSections) {
+            if (!rows.length) continue;
             doc.autoTable({
                 ...tableOptions,
                 startY: currentY,
-                head: [['GASTOS VARIÁVEIS', 'Data', 'Categoria', 'Valor']],
-                body: data.variable.map(item => [
+                head: [[heading, 'Data', 'Categoria', 'Valor']],
+                body: rows.map(item => [
                     item.desc,
                     item.date ? new Date(item.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '-',
                     item.cat || 'GERAL',
@@ -147,6 +161,7 @@ export function generatePDF() {
                 ]),
                 headStyles: { fillColor: [255, 255, 255], textColor: [251, 191, 36], fontStyle: 'bold', fontSize: 11 }
             });
+            currentY = doc.lastAutoTable.finalY + 10;
         }
 
         // --- RODAPÉ ---
@@ -159,7 +174,7 @@ export function generatePDF() {
         }
 
         // Salva
-        doc.save(`Relatorio_Financeiro_${currentMonth}_${selectedYear}.pdf`);
+        doc.save(`Relatorio_Financeiro_${currentMonth}_${year}.pdf`);
 
         const t = document.getElementById('toast');
         if (t) {
@@ -170,7 +185,9 @@ export function generatePDF() {
 
     } catch (error) {
         console.error("Erro ao gerar PDF:", error);
-        alert("Ocorreu um erro ao montar o relatório.");
+        if (revision === getSessionRevision()) {
+            alert('Não foi possível gerar o relatório. Confira a conexão e tente novamente.');
+        }
     } finally {
         btn.innerHTML = originalText;
         btn.disabled = false;

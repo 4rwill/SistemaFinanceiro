@@ -8,17 +8,14 @@ export { MONTHS };
 
 // --- FIREBASE SETUP (O NOVO MOTOR) ---
 // Pega as ferramentas que carregamos no HTML (window.SIP_FIREBASE)
-export const {
-  db: firestore,
+const firebase = window.SIP_FIREBASE;
+const {
   auth,
   provider,
   signInWithPopup,
   signOut,
   onAuthStateChanged,
-  doc,
-  getDoc,
-  setDoc,
-} = window.SIP_FIREBASE;
+} = firebase;
 
 let licensed = false;
 let demoMode = false;
@@ -216,7 +213,8 @@ export async function loadDataCloud() {
   const loadingRevision = sessionRevision;
 
   // Tenta pegar do Firebase
-  const userRef = doc(firestore, 'users', currentUser.uid);
+  const { db: firestore, doc, getDoc } = firebase;
+  const userRef = doc(firestore, 'users', loadingUid);
   const docSnap = await getDoc(userRef);
   if (sessionRevision !== loadingRevision || currentUser?.uid !== loadingUid || !licensed || demoMode) {
     throw saveError('app/session-changed', 'Sessão alterada durante carregamento.');
@@ -311,6 +309,7 @@ export async function saveData(change = () => {}) {
   try {
     change(db);
     if (storage === 'cloud') {
+      const { db: firestore, doc, setDoc } = firebase;
       const userRef = doc(firestore, 'users', currentUser.uid);
       await setDoc(userRef, structuredClone(db));
     }
