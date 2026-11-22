@@ -90,6 +90,25 @@
   </form>
 </div>
 
+<div id="invoice-payment-overlay" class="modal-overlay dialog-viewport" role="dialog" aria-modal="true" aria-labelledby="invoice-payment-title" aria-describedby="invoice-payment-summary">
+  <form class="modal-box dialog-form">
+    <h3 id="invoice-payment-title" tabindex="-1">Pagar fatura</h3>
+    <div class="dialog-fields">
+      <p id="invoice-payment-summary"></p>
+      <fieldset class="invoice-payment-options">
+        <legend>Como foi o pagamento?</legend>
+        <label><input type="radio" name="invoice-payment-source" id="invoice-payment-from-balance" value="balance" required checked> Abater do saldo do app</label>
+        <label><input type="radio" name="invoice-payment-source" value="external"> Pago por fora do app</label>
+      </fieldset>
+    </div>
+    <p class="form-feedback" role="status" aria-atomic="true"></p>
+    <div class="transaction-form-actions">
+      <button type="button" class="btn-cancel">Cancelar</button>
+      <button type="submit" class="btn-save">Registrar pagamento</button>
+    </div>
+  </form>
+</div>
+
 <div id="goal-modal-overlay" class="modal-overlay dialog-viewport" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <form class="modal-box dialog-form" onsubmit="event.preventDefault(); saveGoalForm()" novalidate>
     <h3 id="modal-title" tabindex="-1">Nova Meta</h3>

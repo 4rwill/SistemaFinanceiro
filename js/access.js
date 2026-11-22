@@ -1,7 +1,5 @@
-import { activationService } from './activation-service.js';
-import { renderSales } from './sales-panel.js';
 import { closeDialog } from './modal.js';
-import { startAuthObserver, setSessionAccess, resetMemory, beginDemo } from './model.js';
+import { startAuthObserver, setSessionAccess, resetMemory, beginDemo, getSessionRevision } from './model.js';
 const F = window.SIP_FIREBASE;
 const root = document.getElementById('access-root');
 const splashMarkup=root.innerHTML;
@@ -84,7 +82,11 @@ function tools(demo = false) {
     actions.innerHTML=`${role?`<button type="button" class="session-admin"><i class="fas fa-user-shield" aria-hidden="true"></i> Administrar acessos</button>`:''}${demo?`<button type="button" class="session-reset"><i class="fas fa-redo" aria-hidden="true"></i> Reiniciar prévia</button>`:''}`;
     profile.after(actions);
     actions.querySelector('.session-admin')?.addEventListener('click',()=>{closeMenu();action(admin);});
-    actions.querySelector('.session-reset')?.addEventListener('click',()=>action(async()=>{closeMenu();beginDemo();await callbacks.openDemo();tools(true);}));
+    actions.querySelector('.session-reset')?.addEventListener('click',()=>action(async()=>{
+      closeMenu();beginDemo();
+      await callbacks.openDemo(getSessionRevision());
+      if(mode==='demo')tools(true);
+    }));
   }
 }
 function welcome() {
@@ -160,13 +162,20 @@ function recoveryScreen(prefill = '') {
 
 const email=()=>document.getElementById('access-email')?.value.trim();
 const password=()=>document.getElementById('access-password')?.value;
-async function syncProfile() {
-  if(signupProfileReady)await signupProfileReady;
-  await F.reload(user); await user.getIdToken(true);
-  const ref=F.doc(F.db,'accessProfiles',user.uid), snap=await F.getDoc(ref);
-  await F.setDoc(ref,{ displayName:(user.displayName || user.email?.split('@')[0] || 'Cliente').slice(0,120), email:user.email,
-    createdAt:snap.exists()?snap.data().createdAt:F.serverTimestamp(), updatedAt:F.serverTimestamp() });
-  return true;
+async function syncProfile(account) {
+  const freshIdentity = Promise.resolve(signupProfileReady).then(async () => {
+    await F.reload(account);
+    await account.getIdToken(true);
+  });
+  await Promise.all([F.loadFirestore(), freshIdentity]);
+  if(account!==user)return;
+  const ref=F.doc(F.db,'accessProfiles',account.uid);
+  const saved=(await F.getDoc(ref)).data();
+  if(account!==user)return;
+  const displayName=(account.displayName || account.email?.split('@')[0] || 'Cliente').slice(0,120);
+  if(saved?.displayName===displayName && saved.email===account.email)return;
+  await F.setDoc(ref,{ displayName, email:account.email,
+    createdAt:saved?.createdAt??F.serverTimestamp(), updatedAt:F.serverTimestamp() });
 }
 function waiting(status, error = false) {
   if(mode==='admin'||mode==='activation') return;
@@ -192,15 +201,30 @@ function activationScreen() {
     <form id="activation-form" class="auth-form"><label for="activation-code">Código de ativação</label><input id="activation-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required>
     <button class="primary" type="submit">Ativar acesso</button></form><p class="auth-note">O código só pode ser usado uma vez. Verifique se entrou com o e-mail correto antes de ativar.</p>${button('activation-account','Minha conta')}${button('activation-back','Voltar')}`);
   document.getElementById('activation-form').onsubmit=event=>{event.preventDefault();action(async()=>{
-    await activationService(F).redeem(document.getElementById('activation-code').value);
+    const account=user;
+    const code=document.getElementById('activation-code').value;
+    const { activationService } = await import('./activation-service.js');
+    if(account!==user)return;
+    await activationService(F).redeem(code);
     message('Acesso ativado. Abrindo seu sistema…');
   });};
   bind('activation-back',()=>location.reload());bind('activation-account',account);
 }
 async function logout() { await F.signOut(F.auth); location.reload(); }
 async function demo() {
-  ++session; licenseStop?.(); roleStop?.(); guard(); resetMemory(); beginDemo(); mode='demo';
-  await callbacks.openDemo(); root.hidden=true; document.body.dataset.access='app'; tools(true);
+  const token=++session;
+  licenseStop?.(); roleStop?.(); guard(); beginDemo(); mode='demo';
+  try {
+    await callbacks.openDemo(getSessionRevision());
+    if(token!==session)return;
+    root.hidden=true; document.body.dataset.access='app'; tools(true);
+  } catch(error) {
+    if(token!==session)return;
+    console.error(error);
+    guard();resetMemory();mode='gate';
+    if(!document.getElementById('access-feedback'))renderAuth('login');
+    message('Não foi possível abrir a demonstração. Confira a conexão e tente novamente.');
+  }
 }
 function account() {
   root.hidden=false;
@@ -210,7 +234,9 @@ function account() {
     ${button('link-password','Definir senha')}${button('back','Voltar')}${button('exit','Sair da conta')}`);
   document.getElementById('profile-form').onsubmit=event=>{event.preventDefault();action(async()=>{
     const name=readName('profile-name');
-    await F.updateProfile(user,{displayName:name});await syncProfile();
+    const account=user;
+    await F.updateProfile(account,{displayName:name});await syncProfile(account);
+    if(account!==user)return;
     for(const prefix of ['sidebar','mobile']){const label=document.getElementById(`${prefix}-user-name`);if(label)label.textContent=name;}
     message('Nome atualizado.');
   });};
@@ -262,7 +288,10 @@ async function admin() {
   const rows=new Map(); profiles.forEach(d=>rows.set(d.id,{uid:d.id,...d.data()}));
   licenses.forEach(d=>rows.set(d.id,{...(rows.get(d.id)||{uid:d.id}),...d.data()}));
   const clients = [...rows.values()];
-  renderSales({F,role,user,container:document.getElementById('sales-panel-root'),profiles:clients,escape:esc,run:action}).catch(console.error);
+  const container=document.getElementById('sales-panel-root');
+  import('./sales-panel.js').then(({renderSales})=>{
+    if(container.isConnected) return renderSales({F,role,user,container,profiles:clients,escape:esc,run:action});
+  }).catch(console.error);
   if(token!==session||mode!=='admin')return;
   const totals = [ ['Clientes', clients.length], ['Liberados', clients.filter(r=>r.status==='active').length], ['Pendentes', clients.filter(r=>!r.status).length], ['Bloqueados', clients.filter(r=>r.status==='blocked').length] ];
   document.getElementById('admin-summary').innerHTML=totals.map(([label,value])=>`<div class="admin-metric"><span>${label}</span><strong>${value}</strong></div>`).join('');
@@ -310,7 +339,7 @@ export function initializeAccess(options) {
     if(!user){renderAuth();return;}
     loadingScreen();
     try {
-      await syncProfile(); if(token!==session)return;
+      await syncProfile(next); if(token!==session)return;
       let roleReady=false,licenseReady=false,licenseStatus;
       const showResolvedGate=()=>{if(roleReady&&licenseReady&&!loaded&&!opening&&mode==='gate')waiting(licenseStatus);};
       roleStop=F.onSnapshot(F.doc(F.db,'admins',user.uid),{includeMetadataChanges:true},snap=>{
@@ -327,12 +356,18 @@ export function initializeAccess(options) {
         if(snap.metadata.fromCache&&(!snap.exists()||snap.data().status!=='active'))return;
         const active=snap.exists()&&snap.data().status==='active';
         licenseReady=true;licenseStatus=snap.data()?.status;
-        if(!active){loaded=false;opening=false;guard();resetMemory();showResolvedGate();return;}
+        if(!active){
+          loaded=false;opening=false;
+          if(mode==='app')mode='gate';
+          guard();resetMemory();showResolvedGate();return;
+        }
         if(loaded||opening)return;
-        opening=true;setSessionAccess(true);
-        try{await callbacks.openApp(user);if(token!==session||!opening)return;loaded=true;mode='app';root.hidden=true;document.body.dataset.access='app';tools();}
-        catch(e){if(token===session && opening){console.error(e);loaded=false;dataLoadFailure();}}
-        finally{if(token===session)opening=false;}
+        setSessionAccess(true);
+        const revision=getSessionRevision();
+        opening=revision;
+        try{await callbacks.openApp(user,revision);if(token!==session||opening!==revision)return;loaded=true;mode='app';root.hidden=true;document.body.dataset.access='app';tools();}
+        catch(e){if(token===session && opening===revision){console.error(e);loaded=false;dataLoadFailure();}}
+        finally{if(opening===revision)opening=false;}
       },e=>{console.error(e);loaded=false;waiting(null,true);});
     } catch(e){console.error(e);if(token===session)waiting(null,true);}
   });

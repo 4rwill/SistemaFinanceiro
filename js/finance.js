@@ -8,11 +8,14 @@ const sum = rows => (rows || []).reduce((total, row) => total + cents(row.val), 
 const cash = item => !item.method || item.method === 'debit';
 const monthData = (data, year, index) => data.years?.[year]?.months?.[MONTHS[index]] || {};
 
+export const isExternalInvoicePayment = item => item.invoicePayment?.affectsBalance === false;
+
 export function monthlyTotals(month = {}) {
   const fixed = month.fixed || [], variable = month.variable || [];
   return {
     income: sum(month.income) / 100,
-    cashExpenses: (sum(fixed.filter(item => item.paid)) + sum(variable.filter(cash))) / 100,
+    cashExpenses: (sum(fixed.filter(item => item.paid)) +
+      sum(variable.filter(item => cash(item) && !isExternalInvoicePayment(item)))) / 100,
     fixedPending: sum(fixed.filter(item => !item.paid)) / 100,
     creditPurchases: sum(variable.filter(item => !cash(item))) / 100,
   };

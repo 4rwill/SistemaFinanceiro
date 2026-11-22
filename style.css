@@ -2344,6 +2344,11 @@ button.drawer-item { color: var(--text-main); }
 .dialog-viewport > .dialog-form { display: flex; flex-direction: column; overflow: hidden; padding: 16px; }
 .dialog-form h3 { margin: 0 0 12px; }
 .dialog-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+#invoice-payment-summary { margin: 0 0 12px; color: var(--text-muted); }
+.invoice-payment-options { min-width: 0; margin: 0; padding: 0; border: 0; }
+.invoice-payment-options legend { margin-bottom: 4px; font-weight: 600; }
+.invoice-payment-options label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.invoice-payment-options input { accent-color: var(--primary); }
 .card-field-label { display: flex; align-items: center; gap: 4px; }
 .card-field-label label { margin: 0; }
 .card-field-help-toggle {

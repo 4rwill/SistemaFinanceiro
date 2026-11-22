@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-let observer,listeners=new Map(),opened=0,failOpen=false,reloads=0;
-const root={innerHTML:'<div class="access-splash">Marca e carregamento</div>',hidden:false,querySelectorAll:()=>[]};
+let observer,listeners=new Map(),opened=0,failOpen=false,reloads=0,firestoreLoads=0;
+const root={innerHTML:'<div class="access-splash">Marca e carregamento</div>',hidden:false,querySelector:()=>null,querySelectorAll:()=>[]};
 const retry = { addEventListener(_event, handler) { this.click = handler; }, focus() {} };
-globalThis.document={getElementById:id=>id==='access-root'?root:id==='retry-data'?retry:null,querySelectorAll:()=>[],body:{dataset:{}}};
+const form = {};
+globalThis.document={getElementById:id=>id==='access-root'?root:id==='retry-data'?retry:id==='email-form'?form:null,querySelectorAll:()=>[],body:{dataset:{}}};
 globalThis.location={hash:'',reload(){reloads++;}};
 globalThis.window={addEventListener(){},SIP_FIREBASE:{
   settings:{salesWhatsApp:''},auth:{},provider:{},
+  loadFirestore:async()=>{firestoreLoads++;},
   onAuthStateChanged:(_auth,callback)=>{observer=callback;return ()=>{};},
   reload:async()=>{},doc:(_db,collection,uid)=>({collection,uid}),
   getDoc:async()=>({exists:()=>true,data:()=>({createdAt:1})}),setDoc:async()=>{},serverTimestamp:()=>1,
@@ -13,9 +15,14 @@ globalThis.window={addEventListener(){},SIP_FIREBASE:{
 }};
 const {initializeAccess}=await import('../../js/access.js');
 initializeAccess({openApp:async()=>{opened++;if(failOpen)throw Error('Falha simulada');}});
+await observer(null);
+assert.match(root.innerHTML, /Acesse sua conta/);
+assert.equal(firestoreLoads, 0);
+assert.equal(opened, 0);
 const user={uid:'client',email:'client@example.test',getIdToken:async()=>''};
 const snapshot=(data,cache=false)=>({exists:()=>data!==null,data:()=>data,metadata:{fromCache:cache}});
 await observer(user);
+assert.equal(firestoreLoads, 1);
 listeners.get('admins')(snapshot(null));
 assert(root.innerHTML.includes('access-splash'));
 listeners.get('licenses')(snapshot(null,true));
@@ -23,6 +30,10 @@ assert(root.innerHTML.includes('access-splash'));
 await listeners.get('licenses')(snapshot({status:'active'}));
 assert.equal(opened,1);assert.equal(root.hidden,true);
 assert(!root.innerHTML.includes('Seu acesso ainda'));
+await listeners.get('licenses')(snapshot({status:'blocked'}));
+assert.match(root.innerHTML, /Acesso bloqueado/);
+assert.equal(document.body.dataset.access, 'gate');
+assert.equal(root.hidden, false);
 await observer(user);
 await listeners.get('licenses')(snapshot(null));
 assert(root.innerHTML.includes('access-splash'));
