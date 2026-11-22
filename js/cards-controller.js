@@ -1,9 +1,13 @@
 // cards-controller.js — Lógica de Cartões de Crédito e Faturas
 
-import { db, selectedYear, MONTHS } from './model.js';
+import { db, selectedYear, MONTHS, ensureYearExists } from './model.js';
 import { saveChanges } from './save-controller.js';
-import { formatForInput, parseCurrency, formatBRL } from './view.js';
-import { cardInvoice } from './finance.js';
+import { formatForInput, parseCurrency } from './view.js';
+import { formatBRL, isPrivacyMode, showEditPrivacyNotice } from './privacy.js';
+import { cardInvoiceBalance } from './finance.js';
+import { selectInvoiceCard } from './invoice-view.js';
+import { isCalendarDay } from './due-dates.js';
+import { openDialog, closeDialog, clearFormError, showFormError } from './modal.js';
 
 // Como o script principal (script.js) importa este módulo, e este módulo precisa de funções do script principal (refreshActiveViews),
 // usamos o objeto global window ou importamos via hook. Por simplicidade, assumimos que refreshActiveViews está no window.
@@ -14,10 +18,23 @@ let selectedCardColor = '#111';
 
 export function openCardModal(id = null) {
     currentCardId = id;
+    showEditPrivacyNotice('card-privacy-note', id !== null);
     const modal = document.getElementById('card-modal-overlay');
+    modal.querySelectorAll('[data-card-field-help]').forEach(button => {
+        const help = document.getElementById(button.getAttribute('aria-controls'));
+        help.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.onclick = () => {
+            help.hidden = !help.hidden;
+            button.setAttribute('aria-expanded', String(!help.hidden));
+        };
+    });
     document.getElementById('card-name').value = '';
     document.getElementById('card-limit').value = '';
     document.getElementById('card-closing').value = '';
+    document.getElementById('card-due-day').value = '';
+    clearFormError(modal);
+    document.getElementById('card-dialog-title').textContent = id ? 'Editar cartão' : 'Novo cartão de crédito';
     selectCardColor('#111');
     
     if (id) {
@@ -26,7 +43,8 @@ export function openCardModal(id = null) {
             document.getElementById('card-name').value = card.name;
             document.getElementById('card-limit').value = formatForInput(card.limit);
             document.getElementById('card-closing').value = card.closing;
-            let colorBtn = document.querySelector(`.color-opt[style*="${card.color}"]`);
+            document.getElementById('card-due-day').value = card.dueDay ?? '';
+            let colorBtn = [...document.querySelectorAll('.color-opt')].find(button => button.dataset.color === card.color);
             if (!colorBtn) { 
                 colorBtn = document.getElementById('custom-picker-btn'); 
                 colorBtn.querySelector('input').value = card.color; 
@@ -35,18 +53,23 @@ export function openCardModal(id = null) {
         }
     }
     
-    modal.classList.add('open');
+    const fields = modal.querySelector('.dialog-fields');
+    if (fields) fields.scrollTop = 0;
+    openDialog(modal, document.getElementById('card-dialog-title'), closeCardModal,
+        () => document.getElementById('page-title'));
 }
 
 export function closeCardModal() { 
-    document.getElementById('card-modal-overlay').classList.remove('open'); 
+    closeDialog(document.getElementById('card-modal-overlay'));
 }
 
 export function selectCardColor(c, el) {
     selectedCardColor = c;
+    el ||= document.querySelector(`.color-opt[data-color="${c}"]`);
     document.querySelectorAll('.color-opt').forEach(el => { 
         el.style.border = '2px solid transparent'; 
         el.style.transform = 'scale(1)'; 
+        el.setAttribute('aria-pressed', 'false');
     });
     document.querySelectorAll('.color-picker-wrapper').forEach(el => { 
         el.style.border = '2px solid transparent'; 
@@ -55,33 +78,56 @@ export function selectCardColor(c, el) {
     if (el) { 
         el.style.border = '2px solid white'; 
         el.style.transform = 'scale(1.1)'; 
+        if (el.matches('button')) el.setAttribute('aria-pressed', 'true');
     }
 }
 
 export async function saveCardForm() {
-    const name = document.getElementById('card-name').value.trim();
-    const limit = parseCurrency(document.getElementById('card-limit').value);
-    const closing = document.getElementById('card-closing').value || 31;
+    const modal = document.getElementById('card-modal-overlay');
+    const nameInput = document.getElementById('card-name');
+    const limitInput = document.getElementById('card-limit');
+    const name = nameInput.value.trim();
+    const limit = parseCurrency(limitInput.value);
+    const closingInput = document.getElementById('card-closing');
+    const dueInput = document.getElementById('card-due-day');
+    const closing = closingInput.value || 31;
+    const dueDay = dueInput.value;
     
+    clearFormError(modal);
     if (!name) {
-        alert("O nome do cartão é obrigatório.");
+        showFormError(modal, 'Informe o nome do cartão.', nameInput);
         return;
     }
     
-    const cardData = { name, limit, closing, color: selectedCardColor };
+    for (const [input, value, label] of [[closingInput, closing, 'fechamento'], [dueInput, dueDay, 'vencimento']]) {
+        if (input.validity?.badInput || (value && !isCalendarDay(value))) {
+            showFormError(modal, `Informe um dia de ${label} entre 1 e 31.`, input);
+            return;
+        }
+    }
+    if (!Number.isFinite(limit) || limit < 0) {
+        showFormError(modal, 'Informe um limite válido.', limitInput);
+        return;
+    }
+    const cardData = { name, limit, closing, color: selectedCardColor, ...(dueDay ? { dueDay: Number(dueDay) } : {}) };
+    const newCardId = currentCardId ? null : 'card_' + Date.now();
     
     const result = await saveChanges(() => {
         if (currentCardId) {
             const idx = db.cards.findIndex(c => c.id === currentCardId);
-            if (idx > -1) db.cards[idx] = { ...db.cards[idx], ...cardData };
+            if (idx > -1) {
+                db.cards[idx] = { ...db.cards[idx], ...cardData };
+                if (!dueDay) delete db.cards[idx].dueDay;
+            }
         } else {
-            db.cards.push({ id: 'card_' + Date.now(), ...cardData });
+            db.cards.push({ id: newCardId, ...cardData });
         }
 
-    });
+    }, { onError: message => showFormError(modal, message) });
     if (!result) return;
-    closeCardModal();
+    if (newCardId) selectInvoiceCard(newCardId);
     if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
+    closeCardModal();
 }
 
 export async function deleteCard(id) {
@@ -95,34 +141,31 @@ export async function deleteCard(id) {
     }
 }
 
-export async function payInvoice(cardId, amount) {
-    const card = db.cards.find(item => item.id === cardId);
+export function payInvoice(cardId) {
     const monthIndex = MONTHS.indexOf(document.getElementById('month-select').value);
-    if (!card || monthIndex < 0) return;
-    amount = cardInvoice(db, card, selectedYear, monthIndex).total;
+    return payInvoiceForPeriod(cardId, selectedYear, monthIndex);
+}
+
+export async function payInvoiceForPeriod(cardId, year, monthIndex) {
+    const card = db.cards.find(item => item.id === cardId);
+    if (!card || !MONTHS[monthIndex]) return;
+    const amount = cardInvoiceBalance(db, card, year, monthIndex).total;
     if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
-    if (confirm(`Pagar fatura de ${formatBRL(amount)}?`)) {
-        const cardObj = db.cards.find(c => c.id === cardId);
-        const cardName = cardObj ? cardObj.name : 'Cartão';
-        
-        const dateObj = new Date();
-        const strDate = `${selectedYear}-${String(monthIndex + 1).padStart(2, '0')}-01`;
-
-        // O lançamento pertence ao período da fatura; não usa uma data de outro mês.
-        const activeMonthIndex = MONTHS.findIndex(
-            m => document.getElementById('month-select').value === m
-        );
-        const activeMonth = activeMonthIndex > -1 ? MONTHS[activeMonthIndex] : MONTHS[dateObj.getMonth()];
-
-        const result = await saveChanges(() => db.years[selectedYear].months[activeMonth].variable.push({
-            id: Date.now(),
-            desc: `Pagamento Fatura ${cardName}`,
-            val: amount,
-            date: strDate,
-            cat: 'Cartão de Crédito',
-            method: 'debit',
-            invoicePayment: { cardId, year: selectedYear, month: monthIndex },
-        }));
+    const question = isPrivacyMode ? 'Registrar o pagamento desta fatura?' : `Pagar fatura de ${formatBRL(amount)}?`;
+    if (confirm(question)) {
+        const date = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+        // Preserva o lançamento no período da fatura, inclusive na virada de ano.
+        const result = await saveChanges(() => {
+            ensureYearExists(year);
+            db.years[year].months[MONTHS[monthIndex]].variable.push({
+                id: Date.now() + Math.random(),
+                desc: `Pagamento Fatura ${card.name}`,
+                val: amount, date,
+                cat: 'Cartão de Crédito',
+                method: 'debit',
+                invoicePayment: { cardId, year, month: monthIndex },
+            });
+        });
         if (!result) return;
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
     }

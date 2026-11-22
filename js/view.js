@@ -1,7 +1,14 @@
-import { annualSummary, monthlySummary, cardInvoice } from './finance.js';
+import { annualSummary, monthlySummary } from './finance.js';
+import { dueDateInMonth, formatDueDate } from './due-dates.js';
+import { paymentAgenda } from './payment-agenda.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
+import { formatBRL, formatPercent, isPrivacyMode, togglePrivacyPreference } from './privacy.js';
+import { renderInvoiceDetails as renderCards, resetInvoiceDetails } from './invoice-view.js';
+
+export { renderCards };
+export { formatBRL, formatPercent, isPrivacyMode } from './privacy.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
@@ -18,7 +25,7 @@ function transactionPage(items, month, type, viewState, tbody) {
   let state=transactionPages.get(type);
   if(!state||state.key!==key)state={key,page:1};
   const result=paginate(items,state.page);
-  Object.assign(state,{page:result.page,items,month,viewState});transactionPages.set(type,state);
+  transactionPages.set(type,state);
   let controls=document.getElementById(`pagination-${type}`);
   if(!controls){controls=document.createElement('nav');controls.id=`pagination-${type}`;controls.className='transaction-pagination';tbody.closest('.table-container').after(controls);}
   const sectionName={fixed:'despesas fixas',variable:'gastos variáveis',income:'entradas'}[type];
@@ -26,9 +33,11 @@ function transactionPage(items, month, type, viewState, tbody) {
   controls.innerHTML=`<span class="pagination-count" aria-live="polite"><strong>${result.start}–${result.end}</strong> de ${result.total} registros</span><div class="pagination-navigation"><button type="button" data-page-direction="-1" ${result.page===1?'disabled':''} aria-label="Página anterior de ${sectionName}"><i class="fas fa-chevron-left" aria-hidden="true"></i><span>Anterior</span></button><span class="pagination-current">Página <strong>${result.page}</strong> de ${result.pages}</span><button type="button" data-page-direction="1" ${result.page===result.pages?'disabled':''} aria-label="Próxima página de ${sectionName}"><span>Próxima</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>`;
   controls.hidden=result.total===0;
   controls.querySelectorAll('button').forEach(button=>button.onclick=()=>{
-    state.page+=Number(button.dataset.pageDirection);renderTableRows(month,type,viewState);
+    state.page=result.page+Number(button.dataset.pageDirection);renderTableRows(month,type,viewState);
     const nextControls=document.getElementById(`pagination-${type}`);
-    nextControls.querySelector(`button[data-page-direction="${button.dataset.pageDirection}"]:not(:disabled)`)?.focus({preventScroll:true});
+    const nextButton = nextControls.querySelector(`button[data-page-direction="${button.dataset.pageDirection}"]:not(:disabled)`)
+      || nextControls.querySelector('button:not(:disabled)');
+    nextButton?.focus({preventScroll:true});
   });
   return result.items;
 }
@@ -48,6 +57,31 @@ const DEFAULT_CATEGORIES = [
 
 // Mantém instâncias de gráficos por seção dentro da View
 const sectionCharts = { fixed: null, variable: null };
+
+function destroySectionChart(type) {
+  sectionCharts[type]?.destroy();
+  sectionCharts[type] = null;
+}
+
+export function clearFinancialViews() {
+  resetInvoiceDetails();
+  for (const name of ['mainChartInst', 'catChartInst']) {
+    window[name]?.destroy();
+    window[name] = null;
+  }
+  destroySectionChart('fixed');
+  destroySectionChart('variable');
+  transactionPages.clear();
+  for (const view of ['dashboard', 'monthly', 'cards', 'goals']) {
+    const container = document.getElementById(`view-${view}`);
+    if (container) container.innerHTML = '';
+  }
+  const toast = document.getElementById('toast');
+  if (toast) {
+    toast.classList.remove('show');
+    toast.textContent = '';
+  }
+}
 
 // Cache simples de templates já carregados
 const loadedTemplates = new Set();
@@ -108,56 +142,19 @@ export function escapeHTML(str) {
     .replace(/'/g, '&#039;');
 }
 
-let toastTimer;
-export function showToast({ storage = 'cloud' } = {}) {
-  const t = document.getElementById('toast');
-  if (t) {
-    t.innerHTML = storage === 'memory'
-      ? '<i class="fas fa-desktop"></i> Alterado na demonstração; não salvo na nuvem'
-      : '<i class="fas fa-cloud-upload-alt"></i> Salvo na Nuvem';
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      t.classList.remove('show');
-      t.textContent = '';
-    }, 5000);
-  }
-}
-
 // --- MODO PRIVACIDADE ---
-export let isPrivacyMode = localStorage.getItem('privacyMode') !== 'false'; // Padrão: true
-let privacyBypass = false;
+export function updatePrivacyControl() {
+  const button = document.getElementById('btn-privacy-toggle');
+  button?.setAttribute('aria-pressed', String(isPrivacyMode));
+  const icon = document.getElementById('privacy-icon');
+  if (icon) icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
+}
 
 export function togglePrivacyMode() {
-  isPrivacyMode = !isPrivacyMode;
-  localStorage.setItem('privacyMode', isPrivacyMode);
-
-  const icon = document.getElementById('privacy-icon');
-  if (icon) {
-    icon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
-  }
-
-  if (typeof window.refreshActiveViews === 'function') {
-    window.refreshActiveViews();
-  }
-}
-
-export function setPrivacyBypass(val) {
-  privacyBypass = val;
-}
-
-export function formatBRL(val) {
-  if (isPrivacyMode && !privacyBypass) {
-    return 'R$ •••••';
-  }
-  return Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
-
-export function formatPercent(val) {
-  if (isPrivacyMode && !privacyBypass) {
-    return '•••%';
-  }
-  return `${val}%`;
+  togglePrivacyPreference();
+  updatePrivacyControl();
+  window.refreshActiveViews?.({ maskOtherViews: isPrivacyMode });
+  if (document.getElementById('search-modal-overlay')?.classList?.contains('open')) window.performGlobalSearch?.();
 }
 
 export function maskCurrency(input) {
@@ -185,6 +182,8 @@ export function formatForInput(num) {
 }
 
 export function updateSortIcons(activeCol, isAsc) {
+  const valueSort = document.querySelector?.('[data-sort-value]');
+  if (valueSort) valueSort.disabled = isPrivacyMode;
   document.querySelectorAll('.sort-icon').forEach((icon) => {
     icon.className = 'fas fa-sort sort-icon';
     icon.style.opacity = '0.3';
@@ -192,7 +191,9 @@ export function updateSortIcons(activeCol, isAsc) {
 
   const colMap = { date: 0, desc: 1, cat: 2, val: 3 };
   const ths = document.querySelectorAll('#table-variable th');
+  ths.forEach(th => th.removeAttribute('aria-sort'));
   if (ths[colMap[activeCol]]) {
+    ths[colMap[activeCol]].setAttribute('aria-sort', isAsc ? 'ascending' : 'descending');
     const icon = ths[colMap[activeCol]].querySelector('.sort-icon');
     if (icon) {
       icon.className = isAsc ? 'fas fa-sort-up sort-icon' : 'fas fa-sort-down sort-icon';
@@ -212,11 +213,6 @@ export function updateSortIcons(activeCol, isAsc) {
 export function scrollToAndHighlight(id, type, opts = {}) {
   const { ensureSectionOpen } = opts;
   if (typeof ensureSectionOpen === 'function') ensureSectionOpen(type);
-  const pagination=transactionPages.get(type);
-  if(pagination){
-    const index=pagination.items.findIndex(item=>item.id===id);
-    if(index>=0){pagination.page=Math.floor(index/PAGE_SIZE)+1;renderTableRows(pagination.month,type,pagination.viewState);}
-  }
 
   setTimeout(() => {
     const row = document.getElementById(`row-${id}`);
@@ -243,11 +239,7 @@ export async function setupUI({ viewState, updateCalculations } = {}) {
     labelMenu.innerText = `Gestão de ${mesCapitalizado}`;
   }
 
-  // Define o ícone inicial do modo privacidade
-  const privacyIcon = document.getElementById('privacy-icon');
-  if (privacyIcon) {
-    privacyIcon.className = isPrivacyMode ? 'fas fa-eye-slash' : 'fas fa-eye';
-  }
+  updatePrivacyControl();
 
   if (document.getElementById('view-dashboard').classList.contains('active')) {
     // Garante que o template esteja no DOM antes de renderizar
@@ -272,8 +264,72 @@ export async function ensureInitialTemplatesLoaded() {
   await ensureViewTemplateLoaded('dashboard');
 }
 
+function renderPaymentAgenda() {
+  const list = document.getElementById('payment-agenda-list');
+  if (!list?.querySelectorAll) return;
+  const { through, dated, undated } = paymentAgenda(db);
+  const items = [...dated, ...undated];
+  document.getElementById('payment-agenda-horizon').textContent =
+    `Vencimentos até ${formatDueDate(through)} e pagamentos atrasados`;
+  document.getElementById('payment-agenda-empty').hidden = items.length > 0;
+
+  const hadFocus = list.contains(document.activeElement);
+  const row = (item, index) => {
+    const invoice = item.type === 'invoice';
+    const period = MONTHS[item.month].replace('marco', 'março');
+    const kind = invoice ? 'Fatura' : 'Despesa fixa';
+    const due = item.dueDate ? `<time datetime="${item.dueDate}">${formatDueDate(item.dueDate)}</time>` : '';
+    const description = escapeHTML(item.description || kind);
+    const action = invoice ? 'Pagar fatura' : 'Marcar como paga';
+    return `<li class="agenda-item${due ? '' : ' agenda-item-undated'}">
+      ${due}
+      <div class="agenda-item-info">
+        <strong>${description}</strong>
+        <small>${kind} · ${period} de ${item.year}</small>
+      </div>
+      <div class="agenda-item-action">
+        <strong>${formatBRL(item.value)}</strong>
+        <button type="button" class="btn-cancel" data-agenda-index="${index}" aria-label="${action} · ${description}, ${period} de ${item.year}">${action}</button>
+      </div>
+    </li>`;
+  };
+
+  const groups = [
+    { status: 'Vencido', label: 'Atrasados', tone: 'overdue', rows: [] },
+    { status: 'Vence hoje', label: 'Vence hoje', tone: 'today', rows: [] },
+    { status: 'A vencer', label: 'Próximos vencimentos', tone: 'upcoming', rows: [] },
+  ];
+  dated.forEach((item, index) => groups.find(group => group.status === item.status).rows.push(row(item, index)));
+  const showUndated = list.querySelector('details')?.open;
+  list.innerHTML = `${groups.filter(group => group.rows.length).map(group => `
+    <div class="agenda-group agenda-${group.tone}">
+      <h4 class="agenda-group-title">${group.label}</h4>
+      <ul class="agenda-list" role="list">${group.rows.join('')}</ul>
+    </div>`).join('')}
+    ${undated.length ? `<details class="agenda-group agenda-undated" ${showUndated ? 'open' : ''}>
+      <summary class="agenda-group-title">Sem vencimento <span>${undated.length}</span></summary>
+      <ul class="agenda-list" role="list">${undated.map((item, index) => row(item, dated.length + index)).join('')}</ul>
+    </details>` : ''}`;
+
+  list.querySelectorAll('[data-agenda-index]').forEach(button => {
+    const { type, year, month, id } = items[Number(button.dataset.agendaIndex)];
+    button.onclick = async () => {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      button.setAttribute('aria-disabled', 'true');
+      try {
+        if (type === 'invoice') await window.payInvoiceForPeriod(id, year, month);
+        else await window.markFixedPaid(year, month, id);
+      } finally {
+        button.removeAttribute('aria-disabled');
+      }
+    };
+  });
+  if (hadFocus) document.getElementById('payment-agenda-toggle').focus();
+}
+
 export function renderDashboard() {
   const guideVisible = renderOnboarding();
+  renderPaymentAgenda();
   const month = document.getElementById('month-select').value;
   const monthIndex = MONTHS.indexOf(month);
   const empty = document.getElementById('dashboard-empty');
@@ -378,7 +434,7 @@ export function renderDashboard() {
           tooltip: {
             callbacks: {
               label: function (context) {
-                return isPrivacyMode ? ` ${context.dataset.label}: R$ •••••` : ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
+                return ` ${context.dataset.label}: ${formatBRL(context.raw)}`;
               },
             },
           },
@@ -402,10 +458,15 @@ export function renderMonthly({ viewState, updateCalculations } = {}) {
   const card = document.getElementById('month-name-display');
   if (card) card.innerText = nomeExibicao;
 
+  // A ordem por valor também indica quais valores são maiores.
+  if (isPrivacyMode && viewState?.sortCol === 'val') {
+    viewState = { ...viewState, sortCol: 'date', sortAsc: true };
+  }
   updateCategoryDropdown(m, viewState);
   renderTableRows(m, 'fixed', viewState);
   renderTableRows(m, 'variable', viewState);
   renderTableRows(m, 'income', viewState);
+  updateSortIcons(viewState?.sortCol || 'date', viewState?.sortAsc ?? true);
 
   if (typeof updateCalculations === 'function') updateCalculations();
   renderSectionChart('fixed');
@@ -464,6 +525,11 @@ function updateCategoryDropdown(month, viewState = {}) {
   }
 }
 
+function dueDateLabel(value) {
+  const date = formatDueDate(value);
+  return date ? `<small class="transaction-due">Vence em ${date}</small>` : '';
+}
+
 export function renderTableRows(month, type, viewState = {}) {
   const originalList = getMonths()[month][type];
   let tbody;
@@ -490,17 +556,17 @@ export function renderTableRows(month, type, viewState = {}) {
 
       tr.innerHTML = `
                 <td>
-                    <div class="status-badge ${item.paid ? 'status-paid' : 'status-pending'}" onclick="toggleStatus('${month}', ${realIndex})">
+                    <button type="button" aria-label="${escapeHTML(item.desc || 'Despesa')} paga" aria-pressed="${Boolean(item.paid)}" class="status-badge ${item.paid ? 'status-paid' : 'status-pending'}" onclick="toggleStatus('${month}', ${realIndex}, this)">
                         <i class="fas ${item.paid ? 'fa-check' : 'fa-clock'}"></i> ${item.paid ? 'PAGO' : 'PEND'}
-                    </div>
+                    </button>
                 </td>
-                <td>${escapeHTML(item.desc)}</td>
+                <td>${escapeHTML(item.desc)}${dueDateLabel(dueDateInMonth(selectedYear, MONTHS.indexOf(month), item.dueDay))}</td>
                 <td><span class="status-badge status-pending" style="background:rgba(255, 255, 255, 0.05); color:var(--text-muted)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('fixed', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'fixed', ${realIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -548,8 +614,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td>${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('variable', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'variable', ${item.originalIndex})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -571,8 +637,8 @@ export function renderTableRows(month, type, viewState = {}) {
                 <td style="color:var(--success)">${formatBRL(item.val)}</td>
                 <td>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-icon" aria-label="Editar lançamento" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
-                        <button class="btn-icon btn-icon-danger" aria-label="Excluir lançamento" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
+                        <button type="button" class="btn-icon" data-edit-transaction aria-label="Editar ${escapeHTML(item.desc || 'lançamento')}" title="Editar lançamento" onclick="openTransactionModal('income', ${item.id})"><i class="fas fa-pencil-alt"></i></button>
+                        <button class="btn-icon btn-icon-danger" aria-label="Excluir ${escapeHTML(item.desc || 'lançamento')}" title="Excluir lançamento" onclick="delRow('${month}', 'income', ${idx})"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             `;
@@ -582,16 +648,20 @@ export function renderTableRows(month, type, viewState = {}) {
 }
 
 export function updateCategoryChart(data) {
+  const canvas = document.getElementById('catChart');
+  if (!canvas) return;
+  window.catChartInst?.destroy();
+  window.catChartInst = null;
+  canvas.hidden = isPrivacyMode;
+  if (isPrivacyMode) return;
+
   const cats = {};
   data.variable.forEach((v) => {
     const c = v.cat || 'Outros';
     cats[c] = (cats[c] || 0) + Number(v.val);
   });
 
-  const canvas = document.getElementById('catChart');
-  if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  if (window.catChartInst) window.catChartInst.destroy();
 
   window.catChartInst = new Chart(ctx, {
     type: 'doughnut',
@@ -631,7 +701,7 @@ export function updateCategoryChart(data) {
         tooltip: {
           callbacks: {
             label: function(context) {
-              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
+              return ` ${context.label}: ${formatBRL(context.raw)}`;
             }
           }
         }
@@ -652,7 +722,7 @@ export function renderGoals() {
     const pct = Math.min(100, (g.current / g.target) * 100).toFixed(1);
     const remaining = g.target - g.current;
     let suggestionHTML = '';
-    if (g.date && remaining > 0) {
+    if (!isPrivacyMode && g.date && remaining > 0) {
       const today = new Date();
       const deadline = new Date(g.date);
       const months = (deadline.getFullYear() - today.getFullYear()) * 12 + (deadline.getMonth() - today.getMonth());
@@ -661,7 +731,7 @@ export function renderGoals() {
       } else {
         suggestionHTML = `<div class="suggestion-pill" style="color:var(--danger); border-color:var(--danger); background:rgba(248,113,113,0.1)">Prazo Vencido!</div>`;
       }
-    } else if (remaining <= 0) {
+    } else if (!isPrivacyMode && remaining <= 0) {
       suggestionHTML = `<div class="suggestion-pill" style="color:var(--primary); background:rgba(251,191,36,0.1)">Concluído!</div>`;
     }
 
@@ -675,12 +745,12 @@ export function renderGoals() {
             <div>
                 <div class="goal-icon-bg"><i class="fas ${g.icon || 'fa-bullseye'}"></i></div>
                 <div class="goal-info">
-                    <div><div class="goal-name">${g.name}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Sem prazo'}</div></div>
+                    <div><div class="goal-name">${escapeHTML(g.name)}</div><div class="goal-deadline">${g.date ? new Date(g.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Sem prazo'}</div></div>
                     <div style="font-weight:bold; color:var(--primary);">${formatPercent(pct)}</div>
                 </div>
             </div>
             <div>
-                <div class="progress-bg"><div class="progress-fill" style="width: ${pct}%"></div></div>
+                ${isPrivacyMode ? '' : `<div class="progress-bg"><div class="progress-fill" style="width: ${pct}%"></div></div>`}
                 <div class="goal-stats" style="margin-top: 8px;"><span>${formatBRL(g.current)}</span><span>${formatBRL(g.target)}</span></div>
             </div>
             ${suggestionHTML}
@@ -706,85 +776,38 @@ export function renderCategoryChips(currentValue = null) {
     chip.type = 'button';
     chip.className = 'chip';
     if (currentValue === cat.name) chip.classList.add('active');
+    chip.setAttribute('aria-pressed', String(currentValue === cat.name));
     chip.innerHTML = `<i class="fas ${cat.icon}" aria-hidden="true"></i> ${escapeHTML(cat.name)}`;
     chip.onclick = () => {
       input.value = cat.name;
-      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
+      container.querySelectorAll('.chip').forEach(option => {
+        option.classList.toggle('active', option === chip);
+        option.setAttribute('aria-pressed', String(option === chip));
+      });
     };
     container.appendChild(chip);
   });
-  input.onkeyup = function () {
+  input.oninput = function () {
     const val = this.value;
-    const chips = document.querySelectorAll('.chip');
-    chips.forEach((c) => {
-      c.classList.remove('active');
-      if (c.innerText.trim() === val) c.classList.add('active');
+    container.querySelectorAll('.chip').forEach(chip => {
+      const selected = chip.innerText.trim() === val;
+      chip.classList.toggle('active', selected);
+      chip.setAttribute('aria-pressed', String(selected));
     });
   };
 }
 
-export function renderCards() {
-  const container = document.getElementById('cards-container');
-  container.innerHTML = '';
-
-  const currentMonthName = document.getElementById('month-select').value;
-  const currentIdx = MONTHS.indexOf(currentMonthName);
-  if (!db.cards || db.cards.length === 0) {
-    container.innerHTML =
-      '<div class="view-state"><h3>Nenhum cartão cadastrado</h3><p>Adicione um cartão para registrar compras no crédito e acompanhar a fatura.</p><button type="button" class="btn-cancel" onclick="openCardModal()">Adicionar cartão</button></div>';
-    return;
-  }
-
-  db.cards.forEach((card) => {
-    const closingDay = Number(card.closing) || 31;
-    const invoice = cardInvoice(db, card, selectedYear, currentIdx);
-    const invoiceTotal = invoice.total;
-    const available = invoice.available;
-    const pct = card.limit > 0 ? Math.min(100, (invoiceTotal / card.limit) * 100) : 0;
-    const progressColor = available < 0 ? 'var(--danger)' : '#fff';
-
-    const cardEl = document.createElement('div');
-    cardEl.className = 'credit-card-widget';
-    cardEl.style.background = `linear-gradient(135deg, ${card.color}, #000)`;
-
-    cardEl.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:start;">
-                <div style="font-weight:bold; font-size:1.1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${card.name}</div>
-                <div style="display:flex; gap: 8px;">
-                    <button onclick="openCardModal('${card.id}')" class="btn-card-action" title="Editar"><i class="fas fa-pencil-alt"></i></button>
-                    <button onclick="deleteCard('${card.id}')" class="btn-card-action btn-icon-danger" aria-label="Excluir cartão" title="Excluir cartão"><i class="fas fa-trash"></i></button>
-                </div>
-            </div>
-            <div style="margin-top:20px;">
-                <div style="font-size:0.8rem; opacity:0.9;">
-                    Fatura de ${currentMonthName === 'marco' ? 'Março' : currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1)}
-                    <br><span style="font-size:0.7rem; opacity:0.7;">(Fecha dia ${closingDay})</span>
-                </div>
-                <div style="font-size:1.5rem; font-weight:bold; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${formatBRL(invoiceTotal)}</div>
-            </div>
-            <div style="margin-top:15px;">
-                <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:5px; opacity: 0.9;">
-                    <span>Fatura: ${formatPercent(pct.toFixed(0))} do Limite</span>
-                    <span>Disp: ${formatBRL(available)}</span>
-                </div>
-                <div class="progress-bg" style="background: rgba(255,255,255,0.2);">
-                    <div class="progress-fill" style="width:${pct}%; background:${progressColor}; box-shadow: 0 0 10px rgba(255,255,255,0.5);"></div>
-                </div>
-            </div>
-            <div style="margin-top:15px; text-align:right;">
-                <button onclick="payInvoice('${card.id}', ${invoiceTotal})" class="btn-pay-invoice">Pagar Fatura</button>
-            </div>
-        `;
-    container.appendChild(cardEl);
-  });
-}
-
 export function renderSectionChart(type) {
   const chartArea = document.getElementById(`chart-area-${type}`);
-  if (!chartArea || !chartArea.classList.contains('show')) return;
+  if (!chartArea) return;
+  destroySectionChart(type);
+  const canvas = document.getElementById(`chart-${type}`);
+  canvas.hidden = isPrivacyMode;
+  document.getElementById(`chart-privacy-${type}`).hidden = !isPrivacyMode;
+  chartArea.classList.toggle('privacy-chart-hidden', isPrivacyMode);
+  if (isPrivacyMode || !chartArea.classList.contains('show')) return;
 
-  const ctx = document.getElementById(`chart-${type}`).getContext('2d');
+  const ctx = canvas.getContext('2d');
   const currentMonth = document.getElementById('month-select').value;
 
   const list = getMonths()[currentMonth][type] || [];
@@ -800,7 +823,6 @@ export function renderSectionChart(type) {
   const labels = Object.keys(grouped);
   const dataValues = Object.values(grouped);
 
-  if (sectionCharts[type]) sectionCharts[type].destroy();
   if (labels.length === 0) return;
 
   const colors = [
@@ -845,7 +867,7 @@ export function renderSectionChart(type) {
         tooltip: {
           callbacks: {
             label: function (context) {
-              return isPrivacyMode ? ` ${context.label}: R$ •••••` : ` ${context.label}: ${formatBRL(context.raw)}`;
+              return ` ${context.label}: ${formatBRL(context.raw)}`;
             },
           },
         },

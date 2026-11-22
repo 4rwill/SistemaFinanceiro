@@ -18,11 +18,13 @@ import {
     loadDataCloud,
     setModelHooks,
     getSessionRevision,
+    onSessionChange,
 } from './js/model.js';
 import { resetSystem } from './js/save-controller.js';
 import { startOnboarding, setOnboardingVisible } from './js/onboarding.js';
-import { changeTransactionType } from './js/transactions.js';
+import { changeTransactionType, toggleTransactionCategory } from './js/transactions.js';
 window.changeTransactionType = changeTransactionType;
+window.toggleTransactionCategory = toggleTransactionCategory;
 
 import {
     setupUI,
@@ -36,7 +38,6 @@ import {
     renderCategoryChips,
     renderSectionChart,
     updateCategoryChart,
-    showToast,
     formatBRL,
     maskCurrency,
     formatForInput,
@@ -45,14 +46,16 @@ import {
     scrollToAndHighlight,
     escapeHTML,
     togglePrivacyMode,
-    setPrivacyBypass
+    updatePrivacyControl,
+    clearFinancialViews,
 } from './js/view.js';
+import { loadPrivacyPreference } from './js/privacy.js';
 
 import { generatePDF } from './js/pdf-generator.js';
-import { openSearchModal, closeSearchModal, performGlobalSearch } from './js/search.js';
-import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice } from './js/cards-controller.js';
+import { openSearchModal, closeSearchModal, performGlobalSearch, clearSearch } from './js/search.js';
+import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice, payInvoiceForPeriod } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
-import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleMethodStyle, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus } from './js/transactions.js';
+import { openTransactionModal, closeTransactionModal, saveTransactionForm, toggleAllMonths, updateTransactionRecurrenceSummary, delRow, toggleStatus, markFixedPaid } from './js/transactions.js';
 import { 
     viewState, switchView, handleMonthChange, populateYearSelector, handleYearChange,
     exportData, triggerImport, handleImport, applyFilter, applyFilterFixed, applySort,
@@ -61,7 +64,15 @@ import {
 } from './js/navigation.js';
 
 // Permite que o Model acione feedback sem importar View (exceto os hooks)
-setModelHooks({ showToast, updateCalculations });
+setModelHooks({ updateCalculations });
+onSessionChange(() => {
+    loadPrivacyPreference();
+    updatePrivacyControl();
+    clearFinancialViews();
+    clearSearch();
+    document.querySelectorAll('#modal-root form').forEach(form => form.reset());
+    Object.assign(viewState, { filter: 'all', filterFixed: 'all', sortCol: 'date', sortAsc: true });
+});
 
 // --- INICIALIZAÇÃO (LOGIN CHECK) ---
 // Substituímos o window.onload antigo por este que espera o Login
@@ -81,11 +92,13 @@ async function startApplication() {
                 const revision = getSessionRevision();
                 await loadDataCloud();
                 if (revision !== getSessionRevision()) return;
+                loadPrivacyPreference(`account:${user.uid}`);
                 startOnboarding(user.uid);
                 await setupUI({ viewState, updateCalculations });
                 populateYearSelector();
             },
             openDemo: async () => {
+                loadPrivacyPreference('demo');
                 await setupUI({ viewState, updateCalculations });
                 populateYearSelector();
             }
@@ -134,7 +147,6 @@ window.togglePrivacyMode = togglePrivacyMode;
 window.refreshActiveViews = refreshActiveViews;
 window.toggleAllMonths = toggleAllMonths;
 window.updateTransactionRecurrenceSummary = updateTransactionRecurrenceSummary;
-window.toggleMethodStyle = toggleMethodStyle;
 
 window.toggleMobileMenu = toggleMobileMenu;
 window.closeMobileMenu = closeMobileMenu;
@@ -154,6 +166,8 @@ window.selectCardColor = selectCardColor;
 window.saveCardForm = saveCardForm;
 window.deleteCard = deleteCard;
 window.payInvoice = payInvoice;
+window.payInvoiceForPeriod = payInvoiceForPeriod;
+window.markFixedPaid = markFixedPaid;
 
 window.maskCurrency = maskCurrency;
 window.generatePDF = generatePDF;

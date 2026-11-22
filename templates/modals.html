@@ -25,126 +25,158 @@
   </div>
 </div>
 
-<div id="card-modal-overlay" class="modal-overlay">
-  <div class="modal-box">
-    <h3>Novo Cartão de Crédito</h3>
-    <div class="form-group">
-      <label>Nome do Cartão</label>
-      <input type="text" id="card-name" class="input-clean" placeholder="Ex: Nubank" />
-    </div>
-    <div class="form-group">
-      <label>Limite (R$)</label>
-      <input
-        type="text"
-        inputmode="numeric"
-        oninput="maskCurrency(this)"
-        id="card-limit"
-        class="input-clean"
-        placeholder="0,00"
-      />
-    </div>
-    <div class="form-group">
-      <label>Dia do Fechamento (Fatura)</label>
-      <input type="number" id="card-closing" class="input-clean" placeholder="Dia (ex: 5)" max="31" />
-    </div>
-    <div class="form-group">
-      <label>Cor do Cartão</label>
-      <div class="color-selector">
-        <div class="color-opt" style="background: #820ad1;" onclick="selectCardColor('#820ad1', this)"></div>
-        <div class="color-opt" style="background: #ff7a00;" onclick="selectCardColor('#ff7a00', this)"></div>
-        <div class="color-opt" style="background: #0051fff5;" onclick="selectCardColor('#0051fff5', this)"></div>
-        <div class="color-opt" style="background: #111;" onclick="selectCardColor('#111', this)"></div>
-        <div class="color-opt" style="background: #10b981;" onclick="selectCardColor('#10b981', this)"></div>
-        <div class="color-opt" style="background: #ef4444;" onclick="selectCardColor('#ef4444', this)"></div>
+<div id="card-modal-overlay" class="modal-overlay dialog-viewport" role="dialog" aria-modal="true" aria-labelledby="card-dialog-title">
+  <form class="modal-box dialog-form" onsubmit="event.preventDefault(); saveCardForm()" novalidate>
+    <h3 id="card-dialog-title" tabindex="-1">Novo cartão de crédito</h3>
+    <div class="dialog-fields">
+      <p id="card-privacy-note" class="privacy-edit-note" hidden>O limite real aparece durante a edição.</p>
+      <div class="form-group">
+        <label for="card-name">Nome do Cartão</label>
+        <input type="text" id="card-name" aria-errormessage="card-feedback" class="input-clean" placeholder="Ex: Nubank" />
+      </div>
+      <div class="form-group">
+        <label for="card-limit">Limite (R$)</label>
+        <input
+          type="text"
+          inputmode="numeric"
+          oninput="maskCurrency(this)"
+          id="card-limit" aria-errormessage="card-feedback"
+          class="input-clean"
+          placeholder="0,00"
+        />
+      </div>
+      <div class="form-group">
+        <div class="card-field-label">
+          <label for="card-closing">Dia de fechamento da fatura</label>
+          <button type="button" class="card-field-help-toggle" aria-label="Sobre o fechamento da fatura" aria-controls="card-closing-help" aria-expanded="false" data-card-field-help>
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+          </button>
+        </div>
+        <input type="number" id="card-closing" aria-describedby="card-closing-help" aria-errormessage="card-feedback" class="input-clean" placeholder="Ex.: 20" min="1" max="31" />
+        <p id="card-closing-help" class="card-field-help" hidden>Define quais compras entram na fatura. Se o cartão fecha dia 20, as compras até o dia 20 ficam na fatura atual. A partir do dia 21, vão para a próxima.</p>
+      </div>
+      <div class="form-group">
+        <div class="card-field-label">
+          <label for="card-due-day">Dia de vencimento da fatura (opcional)</label>
+          <button type="button" class="card-field-help-toggle" aria-label="Sobre o vencimento da fatura" aria-controls="card-due-help" aria-expanded="false" data-card-field-help>
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+          </button>
+        </div>
+        <input type="number" id="card-due-day" class="input-clean due-day-input" min="1" max="31" placeholder="Ex.: 5" aria-describedby="card-due-help" aria-errormessage="card-feedback" />
+        <p id="card-due-help" class="card-field-help" hidden>É o prazo para pagar a fatura. Se o cartão fecha dia 20 e vence dia 5, o vencimento cai no mês seguinte. Isso vale sempre que o dia do vencimento for igual ou anterior ao do fechamento.</p>
+      </div>
+      <div class="form-group">
+        <label>Cor do Cartão</label>
+        <div class="color-selector" role="group" aria-label="Cor do cartão">
+          <button type="button" class="color-opt" data-color="#820ad1" aria-label="Roxo" aria-pressed="false" style="background: #820ad1;" onclick="selectCardColor('#820ad1', this)"></button>
+          <button type="button" class="color-opt" data-color="#ff7a00" aria-label="Laranja" aria-pressed="false" style="background: #ff7a00;" onclick="selectCardColor('#ff7a00', this)"></button>
+          <button type="button" class="color-opt" data-color="#0051fff5" aria-label="Azul" aria-pressed="false" style="background: #0051fff5;" onclick="selectCardColor('#0051fff5', this)"></button>
+          <button type="button" class="color-opt" data-color="#111" aria-label="Preto" aria-pressed="false" style="background: #111;" onclick="selectCardColor('#111', this)"></button>
+          <button type="button" class="color-opt" data-color="#10b981" aria-label="Verde" aria-pressed="false" style="background: #10b981;" onclick="selectCardColor('#10b981', this)"></button>
+          <button type="button" class="color-opt" data-color="#ef4444" aria-label="Vermelho" aria-pressed="false" style="background: #ef4444;" onclick="selectCardColor('#ef4444', this)"></button>
 
-        <div class="color-picker-wrapper" id="custom-picker-btn">
-          <i class="fa-solid fa-palette"></i>
-          <input type="color" oninput="selectCardColor(this.value, this.parentElement)" />
+          <div class="color-picker-wrapper" id="custom-picker-btn">
+            <i class="fa-solid fa-palette"></i>
+            <input type="color" aria-label="Escolher cor personalizada" oninput="selectCardColor(this.value, this.parentElement)" />
+          </div>
         </div>
       </div>
     </div>
+    <p id="card-feedback" class="form-feedback" role="status" aria-atomic="true"></p>
     <div class="transaction-form-actions">
       <button type="button" onclick="closeCardModal()" class="btn-cancel">Cancelar</button>
-      <button type="button" onclick="saveCardForm()" class="btn-save">Salvar</button>
+      <button type="submit" class="btn-save">Salvar</button>
     </div>
-  </div>
+  </form>
 </div>
 
-<div id="goal-modal-overlay" class="modal-overlay">
-  <div class="modal-box">
-    <h3 id="modal-title" style="margin-bottom: 20px;">Nova Meta</h3>
-    <input type="hidden" id="goal-id" />
-    <div class="form-group">
-      <label>Nome do Objetivo</label>
-      <input
-        type="text"
-        id="goal-name"
-        class="input-clean"
-        placeholder="Ex: Carro Novo"
-        style="border-bottom: 1px solid #334155; padding: 10px 0;"
-      />
-    </div>
-    <div class="form-group">
-      <label>Valor Total (Alvo)</label>
-      <input
-        type="text"
-        inputmode="numeric"
-        oninput="maskCurrency(this)"
-        id="goal-target"
-        class="input-clean"
-        placeholder="0,00"
-        style="border-bottom: 1px solid #334155; padding: 10px 0;"
-      />
-    </div>
-    <div class="form-group">
-      <label>Valor Já Guardado</label>
-      <input
-        type="text"
-        inputmode="numeric"
-        oninput="maskCurrency(this)"
-        id="goal-current"
-        class="input-clean"
-        placeholder="0,00"
-        style="border-bottom: 1px solid #334155; padding: 10px 0;"
-      />
-    </div>
-    <div class="form-group">
-      <label>Data Limite (Opcional)</label>
-      <input type="date" id="goal-date" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
-    </div>
-    <div class="form-group">
-      <label>Ícone</label>
-      <div class="icon-selector">
-        <div class="icon-option active" onclick="selectIcon(this, 'fa-bullseye')"><i class="fas fa-bullseye"></i></div>
-        <div class="icon-option" onclick="selectIcon(this, 'fa-car')"><i class="fas fa-car"></i></div>
-        <div class="icon-option" onclick="selectIcon(this, 'fa-home')"><i class="fas fa-home"></i></div>
-        <div class="icon-option" onclick="selectIcon(this, 'fa-plane')"><i class="fas fa-plane"></i></div>
-        <div class="icon-option" onclick="selectIcon(this, 'fa-laptop')"><i class="fas fa-laptop"></i></div>
-        <div class="icon-option" onclick="selectIcon(this, 'fa-graduation-cap')"><i class="fas fa-graduation-cap"></i></div>
+<div id="goal-modal-overlay" class="modal-overlay dialog-viewport" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <form class="modal-box dialog-form" onsubmit="event.preventDefault(); saveGoalForm()" novalidate>
+    <h3 id="modal-title" tabindex="-1">Nova Meta</h3>
+    <div class="dialog-fields">
+      <p id="goal-privacy-note" class="privacy-edit-note" hidden>Os valores reais aparecem durante a edição.</p>
+      <input type="hidden" id="goal-id" />
+      <div class="form-group">
+        <label for="goal-name">Nome do Objetivo</label>
+        <input
+          type="text"
+          id="goal-name" aria-errormessage="goal-feedback"
+          class="input-clean"
+          placeholder="Ex: Carro Novo"
+          style="border-bottom: 1px solid #334155; padding: 10px 0;"
+        />
+      </div>
+      <div class="form-group">
+        <label for="goal-target">Valor Total (Alvo)</label>
+        <input
+          type="text"
+          inputmode="numeric"
+          oninput="maskCurrency(this)"
+          id="goal-target" aria-errormessage="goal-feedback"
+          class="input-clean"
+          placeholder="0,00"
+          style="border-bottom: 1px solid #334155; padding: 10px 0;"
+        />
+      </div>
+      <div class="form-group">
+        <label for="goal-current">Valor Já Guardado</label>
+        <input
+          type="text"
+          inputmode="numeric"
+          oninput="maskCurrency(this)"
+          id="goal-current" aria-errormessage="goal-feedback"
+          class="input-clean"
+          placeholder="0,00"
+          style="border-bottom: 1px solid #334155; padding: 10px 0;"
+        />
+      </div>
+      <div class="form-group">
+        <label for="goal-date">Data Limite (Opcional)</label>
+        <input type="date" id="goal-date" aria-errormessage="goal-feedback" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+      </div>
+      <div class="form-group">
+        <label>Ícone</label>
+        <div class="icon-selector" role="group" aria-label="Ícone da meta">
+          <button type="button" class="icon-option active" data-icon="fa-bullseye" aria-label="Alvo" aria-pressed="true" onclick="selectIcon(this, 'fa-bullseye')"><i aria-hidden="true" class="fas fa-bullseye"></i></button>
+          <button type="button" class="icon-option" data-icon="fa-car" aria-label="Carro" aria-pressed="false" onclick="selectIcon(this, 'fa-car')"><i aria-hidden="true" class="fas fa-car"></i></button>
+          <button type="button" class="icon-option" data-icon="fa-home" aria-label="Casa" aria-pressed="false" onclick="selectIcon(this, 'fa-home')"><i aria-hidden="true" class="fas fa-home"></i></button>
+          <button type="button" class="icon-option" data-icon="fa-plane" aria-label="Viagem" aria-pressed="false" onclick="selectIcon(this, 'fa-plane')"><i aria-hidden="true" class="fas fa-plane"></i></button>
+          <button type="button" class="icon-option" data-icon="fa-laptop" aria-label="Computador" aria-pressed="false" onclick="selectIcon(this, 'fa-laptop')"><i aria-hidden="true" class="fas fa-laptop"></i></button>
+          <button type="button" class="icon-option" data-icon="fa-graduation-cap" aria-label="Educação" aria-pressed="false" onclick="selectIcon(this, 'fa-graduation-cap')"><i aria-hidden="true" class="fas fa-graduation-cap"></i></button>
+        </div>
       </div>
     </div>
+    <p id="goal-feedback" class="form-feedback" role="status" aria-atomic="true"></p>
     <div class="transaction-form-actions">
       <button type="button" onclick="closeGoalModal()" class="btn-cancel">Cancelar</button>
-      <button type="button" onclick="saveGoalForm()" class="btn-save">Salvar</button>
+      <button type="submit" class="btn-save">Salvar</button>
     </div>
-  </div>
+  </form>
 </div>
 
 <div id="trans-modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trans-modal-title">
   <form class="modal-box" onsubmit="event.preventDefault(); saveTransactionForm()" novalidate>
     <div class="transaction-modal-heading">
-      <h3 id="trans-modal-title">Nova Transação</h3>
-      <p id="trans-period"></p>
+      <button type="button" class="transaction-mobile-back" onclick="closeTransactionModal()" aria-label="Voltar e cancelar lançamento">
+        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <div>
+        <h3 id="trans-modal-title" tabindex="-1">Novo lançamento</h3>
+        <p id="trans-period"></p>
+      </div>
     </div>
 
     <div id="trans-fields">
+    <p id="trans-privacy-note" class="privacy-edit-note" hidden>O valor real aparece durante a edição.</p>
     <div class="form-group">
       <label for="trans-kind">Tipo de lançamento</label>
-      <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
-        <option value="variable">Gasto variável</option>
-        <option value="fixed">Despesa fixa</option>
-        <option value="income">Entrada</option>
-      </select>
+      <div class="transaction-select">
+        <select id="trans-kind" class="input-clean" onchange="changeTransactionType(this.value)">
+          <option value="variable">Gasto variável</option>
+          <option value="fixed">Despesa fixa</option>
+          <option value="income">Entrada</option>
+        </select>
+      </div>
     </div>
     <input type="hidden" id="trans-id" />
     <input type="hidden" id="trans-type" />
@@ -187,27 +219,66 @@
       <p id="trans-date-error" class="field-error"></p>
     </div>
 
+    <div class="form-group" id="field-due-day" hidden>
+      <label for="trans-due-day">Dia de vencimento (opcional)</label>
+      <input type="number" id="trans-due-day" class="input-clean due-day-input" min="1" max="31" placeholder="Ex.: 10" aria-describedby="trans-due-day-help trans-due-day-error" />
+      <p id="trans-due-day-help" class="kpi-help">Em meses mais curtos, vale o último dia do mês.</p>
+      <p id="trans-due-day-error" class="field-error"></p>
+    </div>
+
     <div class="form-group" id="field-method" style="display: none;">
-      <label>Forma de Pagamento</label>
-      <div class="method-selector">
-        <label class="method-opt active">
-          <input type="radio" name="trans-method" value="debit" checked onchange="toggleMethodStyle(this)" />
-          <i class="fas fa-wallet"></i> Débito
-        </label>
-        <div id="card-options-container" style="display: contents;"></div>
+      <label for="trans-method">Forma de pagamento</label>
+      <div class="transaction-select">
+        <select id="trans-method" class="input-clean installment-input">
+          <option value="debit">Débito</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group" id="field-installments" hidden>
+      <div class="transaction-installment-fields">
+        <div>
+          <label for="trans-card-kind">Compra no cartão</label>
+          <div class="transaction-select">
+            <select id="trans-card-kind" class="input-clean installment-input">
+              <option value="single">À vista</option>
+              <option value="installments">Parcelada</option>
+            </select>
+          </div>
+        </div>
+        <div id="trans-installment-quantity" inert>
+          <label for="trans-installment-count">Nº de parcelas</label>
+          <input type="number" inputmode="numeric" id="trans-installment-count" min="2" step="1" class="input-clean installment-input" aria-describedby="trans-installment-count-error" />
+        </div>
+      </div>
+      <div id="trans-installment-options" hidden>
+        <p id="trans-installment-count-error" class="field-error"></p>
+        <p id="trans-installment-scope" class="kpi-help" hidden>As alterações valem para a compra inteira.</p>
+        <details id="trans-installment-preview" open hidden>
+          <summary id="trans-installment-summary"></summary>
+          <p id="trans-installment-rounding" class="kpi-help" hidden>As primeiras parcelas recebem os centavos restantes da divisão. A soma é o valor total da compra.</p>
+          <ol id="trans-installment-rows" class="installment-rows"></ol>
+        </details>
       </div>
     </div>
 
     <div class="form-group" id="field-cat" style="display: none;">
-      <label for="trans-cat">Categoria</label>
-      <input
-        type="text"
-        id="trans-cat"
-        class="input-clean"
-        placeholder="Selecione ou digite..."
-        style="border-bottom: 1px solid #334155; padding: 10px 0;"
-      />
-      <div id="category-chips-container" class="category-chips"></div>
+      <button type="button" id="trans-category-toggle" aria-controls="trans-category-content" aria-expanded="true" onclick="toggleTransactionCategory()">
+        Categoria
+      </button>
+      <div id="trans-category-content">
+        <div class="transaction-category-inner">
+          <input
+            type="text"
+            id="trans-cat"
+            aria-labelledby="trans-category-toggle"
+            class="input-clean"
+            placeholder="Selecione ou digite..."
+            style="border-bottom: 1px solid #334155; padding: 10px 0;"
+          />
+          <div id="category-chips-container" class="category-chips"></div>
+        </div>
+      </div>
     </div>
 
     <div class="form-group" id="field-paid" style="display: none; margin-bottom: 15px;">
@@ -252,54 +323,57 @@
     </div>
     <p id="trans-feedback" class="form-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transaction-form-actions">
-      <button type="button" onclick="closeTransactionModal()" class="btn-cancel">Cancelar</button>
+      <button type="button" onclick="closeTransactionModal()" class="btn-cancel transaction-desktop-cancel">Cancelar</button>
       <button type="button" id="trans-save-another" class="btn-cancel" onclick="saveTransactionForm(true)">Salvar e adicionar outro</button>
       <button type="submit" id="trans-save" class="btn-save">Salvar</button>
     </div>
   </form>
 </div>
 
-<div id="mobile-menu-overlay" class="modal-overlay" style="align-items: flex-end;" onclick="closeMobileMenu()">
+<div id="mobile-menu-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" style="align-items: flex-end;" onclick="closeMobileMenu()">
   <div class="mobile-drawer" onclick="event.stopPropagation()">
     <div style="width: 40px; height: 4px; background: rgba(255, 255, 255, 0.2); border-radius: 2px; margin: 0 auto 20px auto;"></div>
 
-    <h3 style="margin-bottom: 20px; color: var(--primary);">Navegação & Opções</h3>
-
-    <div class="drawer-item" onclick="closeMobileMenu(); switchView('goals', null)">
-      <div class="icon-box" style="background: rgba(251, 191, 36, 0.1); color: var(--primary);">
-        <i class="fas fa-bullseye"></i>
-      </div>
-      <div>
-        <div style="font-weight: 600;">Metas & Sonhos</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Acompanhe seus objetivos</div>
-      </div>
+    <div class="mobile-drawer-heading">
+      <h3 id="mobile-menu-title" tabindex="-1">Navegação & Opções</h3>
+      <button type="button" class="btn-icon" aria-label="Fechar menu" onclick="closeMobileMenu()"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
+
+    <button type="button" class="drawer-item" onclick="closeMobileMenu(); switchView('goals'); document.getElementById('page-title').focus()">
+      <span class="icon-box" style="background: rgba(251, 191, 36, 0.1); color: var(--primary);">
+        <i class="fas fa-bullseye"></i>
+      </span>
+      <span>
+        <span style="font-weight: 600;">Metas & Sonhos</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Acompanhe seus objetivos</span>
+      </span>
+    </button>
 
     <div style="width: 100%; height: 1px; background: rgba(255, 255, 255, 0.05); margin: 15px 0;"></div>
 
-    <div class="drawer-item" onclick="exportData()">
-      <div class="icon-box"><i class="fas fa-file-export"></i></div>
-      <div>
-        <div style="font-weight: 600;">Backup (Exportar)</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Salvar dados no arquivo</div>
-      </div>
-    </div>
+    <button type="button" class="drawer-item" onclick="exportData()">
+      <span class="icon-box"><i class="fas fa-file-export"></i></span>
+      <span>
+        <span style="font-weight: 600;">Backup (Exportar)</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Salvar dados no arquivo</span>
+      </span>
+    </button>
 
-    <div class="drawer-item" onclick="triggerImport()">
-      <div class="icon-box"><i class="fas fa-file-import"></i></div>
-      <div>
-        <div style="font-weight: 600;">Restaurar (Importar)</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Carregar arquivo JSON</div>
-      </div>
-    </div>
+    <button type="button" class="drawer-item" onclick="triggerImport()">
+      <span class="icon-box"><i class="fas fa-file-import"></i></span>
+      <span>
+        <span style="font-weight: 600;">Restaurar (Importar)</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Carregar arquivo JSON</span>
+      </span>
+    </button>
 
-    <div class="drawer-item" onclick="resetSystem()" style="margin-top: 10px;">
-      <div class="icon-box" style="background: rgba(248, 113, 113, 0.1); color: var(--danger);"><i class="fas fa-power-off"></i></div>
-      <div>
-        <div style="font-weight: 600; color: var(--danger);">Resetar Sistema</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Apagar todos os dados</div>
-      </div>
-    </div>
+    <button type="button" class="drawer-item" onclick="resetSystem()" style="margin-top: 10px;">
+      <span class="icon-box" style="background: rgba(248, 113, 113, 0.1); color: var(--danger);"><i class="fas fa-power-off"></i></span>
+      <span>
+        <span style="font-weight: 600; color: var(--danger);">Resetar Sistema</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Apagar todos os dados</span>
+      </span>
+    </button>
 
     <div
       id="mobile-user-info"
@@ -347,28 +421,28 @@
       </div>
     </div>
 
-    <div
+    <button type="button"
       class="drawer-item"
       onclick="logoutGoogle()"
       style="border-top: 1px solid rgba(255, 255, 255, 0.05); margin-top: 10px; padding-top: 15px;"
     >
-      <div class="icon-box" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1;">
+      <span class="icon-box" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1;">
         <i class="fas fa-sign-out-alt"></i>
-      </div>
-      <div>
-        <div style="font-weight: 600; color: #cbd5e1;">Sair da Conta</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Desconectar do Google</div>
-      </div>
-    </div>
+      </span>
+      <span>
+        <span style="font-weight: 600; color: #cbd5e1;">Sair da Conta</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Desconectar do Google</span>
+      </span>
+    </button>
   </div>
 </div>
 
-<div id="search-modal-overlay" class="modal-overlay">
+<div id="search-modal-overlay" class="modal-overlay dialog-viewport" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
   <div class="modal-box" style="max-width: 550px; height: 80vh; display: flex; flex-direction: column; padding: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-      <h3 style="margin: 0;"><i class="fas fa-search" style="color: var(--primary);"></i> Busca Global</h3>
+      <h3 id="search-modal-title" style="margin: 0;"><i class="fas fa-search" style="color: var(--primary);"></i> Busca Global</h3>
       <button
-        onclick="closeSearchModal()"
+        type="button" aria-label="Fechar busca" onclick="closeSearchModal()"
         style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.2rem;"
       >
         <i class="fas fa-times"></i>
@@ -378,10 +452,10 @@
     <div class="form-group" style="margin-bottom: 15px;">
       <input
         type="text"
-        id="global-search-input"
+        id="global-search-input" aria-label="Digite o nome ou a categoria do lançamento"
         class="input-clean"
         placeholder="Pesquise por nome ou categoria (ex: iFood, Luz)..."
-        onkeyup="performGlobalSearch()"
+        oninput="performGlobalSearch()"
         style="
           border: 1px solid rgba(255, 255, 255, 0.1);
           padding: 15px;
@@ -423,8 +497,7 @@
 </div>
 <section id="delete-undo" class="delete-undo" hidden aria-label="Exclusão de lançamento">
   <div role="status" aria-live="polite" aria-atomic="true"><span id="delete-undo-message"></span></div>
-  <small id="delete-undo-time"></small>
-  <button type="button" id="delete-undo-button" class="btn-save">Desfazer</button>
+  <button type="button" id="delete-undo-button">Desfazer</button>
 </section>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

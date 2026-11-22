@@ -39,6 +39,12 @@ for(const type of ['fixed','variable','income']){
   assert.equal(tbody.children[0].id,'row-21');
   assert.match(tbody.children[0].innerHTML,new RegExp(`delRow\\('${month}', '${type}', 20\\)`));
   assert.equal(elements.get(`total-${type}`).innerText,view.formatBRL(400));
+  const remaining = model.getMonths()[month][type].splice(20);
+  view.renderTableRows(month, type, state);
+  assert.equal(tbody.children[0].id, 'row-1');
+  model.getMonths()[month][type].push(...remaining);
+  view.renderTableRows(month, type, state);
+  assert.equal(tbody.children[0].id, 'row-21', 'Restaura a página solicitada após desfazer a exclusão');
   if(type!=='income'){
     if(type==='fixed')state.filterFixed='A';else state.filter='A';
     view.renderTableRows(month,type,state);

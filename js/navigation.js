@@ -1,9 +1,11 @@
-import { monthlySummary } from './finance.js';
+import { monthlySummary, installmentYears } from './finance.js';
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
 import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
 import { saveChanges } from './save-controller.js';
-import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, formatBRL, updateCategoryChart, renderSectionChart } from './view.js';
+import { openDialog, closeDialog } from './modal.js';
+import { ensureViewTemplateLoaded, isTemplateLoaded, renderDashboard, renderMonthly, renderCards, renderGoals, updateCategoryChart, renderSectionChart } from './view.js';
+import { confirmUnmaskedExport, formatBRL, isPrivacyMode } from './privacy.js';
 
 export let viewState = { filter: 'all', sortCol: 'date', sortAsc: true };
 
@@ -67,8 +69,12 @@ export function populateYearSelector() {
     const select = document.getElementById('year-select');
     if (!select) return;
 
-    const years = getAvailableYears();
-    const currentVal = select.value;
+    let years = getAvailableYears();
+    if (document.getElementById('view-cards')?.classList?.contains('active')) {
+        const planned = installmentYears(db);
+        if (selectedYear < 9999) planned.add(selectedYear + 1);
+        years = [...new Set([...years, ...planned])].sort((a, b) => a - b);
+    }
     select.innerHTML = '';
 
     years.forEach(y => {
@@ -87,6 +93,7 @@ export function handleYearChange() {
 
     const newYear = Number(select.value);
     setSelectedYear(newYear);
+    if (document.getElementById('view-cards')?.classList?.contains('active')) populateYearSelector();
 
     const yearBadgeLabel = document.getElementById('year-badge-label');
     if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
@@ -96,6 +103,7 @@ export function handleYearChange() {
 
 // --- IMPORTAR / EXPORTAR ---
 export function exportData() {
+    if (!confirmUnmaskedExport('backup JSON')) return;
     const dataStr = JSON.stringify(db, null, 2);
     const blob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -162,6 +170,7 @@ export function applyFilterFixed(cat) {
 }
 
 export function applySort(col) {
+    if (col === 'val' && isPrivacyMode) return;
     if (viewState.sortCol === col) viewState.sortAsc = !viewState.sortAsc;
     else { viewState.sortCol = col; viewState.sortAsc = true; }
     renderMonthly({ viewState, updateCalculations });
@@ -206,9 +215,14 @@ function showViewContent(viewId) {
     return request;
 }
 
-export function refreshActiveViews() {
+export function refreshActiveViews({ maskOtherViews = false } = {}) {
     const viewId = Object.keys(renderViews).find(id =>
         document.getElementById('view-' + id).classList.contains('active'));
+    if (maskOtherViews) {
+        Object.entries(renderViews).forEach(([id, render]) => {
+            if (id !== viewId && isTemplateLoaded(`view-${id}`)) render();
+        });
+    }
     if (viewId) return showViewContent(viewId);
 }
 
@@ -233,7 +247,7 @@ export function updateCalculations() {
     const elCommitted = document.getElementById('m-committed-balance');
     if (elCommitted) {
         elCommitted.innerText = formatBRL(totalBalanceCommitted);
-        elCommitted.style.color = totalBalanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
+        elCommitted.style.color = !isPrivacyMode && totalBalanceCommitted < 0 ? 'var(--danger)' : 'var(--primary)';
     }
 
     document.getElementById('m-inc').innerText = formatBRL(currentInc);
@@ -246,10 +260,14 @@ export function updateCalculations() {
 export function toggleMobileMenu() {
     const menu = document.getElementById('mobile-menu-overlay');
     if (menu.classList.contains('open')) closeMobileMenu();
-    else menu.classList.add('open');
+    else {
+        document.getElementById('mobile-menu-toggle').setAttribute('aria-expanded', 'true');
+        openDialog(menu, document.getElementById('mobile-menu-title'), closeMobileMenu);
+    }
 }
 export function closeMobileMenu() { 
-    document.getElementById('mobile-menu-overlay').classList.remove('open'); 
+    document.getElementById('mobile-menu-toggle').setAttribute('aria-expanded', 'false');
+    closeDialog(document.getElementById('mobile-menu-overlay'));
 }
 
 // --- LÓGICA DE UI (EXPANDIR/MINIMIZAR) ---
@@ -270,12 +288,16 @@ export function toggleSectionBody(type, btn) {
         const chartBtn = document.querySelector(`#header-${type} .btn-small-action[onclick*="toggleSectionChart"]`);
         if (chartBtn) {
             chartBtn.classList.remove('active');
+            chartBtn.setAttribute('aria-expanded', 'false');
         }
     } else {
         body.classList.add('open');
         icon.className = 'fas fa-chevron-up';
         btn.classList.add('active');
     }
+    const expanded = body.classList.contains('open');
+    body.inert = !expanded;
+    btn.setAttribute('aria-expanded', String(expanded));
 }
 
 export function toggleSectionChart(type, btn) {
@@ -294,6 +316,7 @@ export function toggleSectionChart(type, btn) {
         btn.classList.add('active');
         renderSectionChart(type);
     }
+    btn.setAttribute('aria-expanded', String(chartArea.classList.contains('show')));
 }
 
 // --- CONTROLE DA LEGENDA CUSTOMIZADA ---

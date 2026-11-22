@@ -1,11 +1,13 @@
 // search.js — Lógica da busca global
 
 import { db, MONTHS } from './model.js';
-import { formatBRL } from './view.js';
+import { escapeHTML } from './view.js';
+import { formatBRL, isPrivacyMode } from './privacy.js';
+import { openDialog, closeDialog } from './modal.js';
 
 export function openSearchModal() {
-    document.getElementById('search-modal-overlay').classList.add('open');
-    document.getElementById('global-search-input').value = '';
+    const input = document.getElementById('global-search-input');
+    input.value = '';
 
     // Reseta o estado visual
     document.getElementById('search-results-container').innerHTML = `
@@ -15,12 +17,19 @@ export function openSearchModal() {
         </div>
     `;
 
-    // Foca automaticamente no campo de texto para o usuário já sair digitando
-    setTimeout(() => document.getElementById('global-search-input').focus(), 100);
+    openDialog(document.getElementById('search-modal-overlay'), input, closeSearchModal);
 }
 
 export function closeSearchModal() {
-    document.getElementById('search-modal-overlay').classList.remove('open');
+    closeDialog(document.getElementById('search-modal-overlay'));
+    clearSearch();
+}
+
+export function clearSearch() {
+    const input = document.getElementById('global-search-input');
+    const results = document.getElementById('search-results-container');
+    if (input) input.value = '';
+    if (results) results.textContent = '';
 }
 
 export function performGlobalSearch() {
@@ -100,32 +109,32 @@ export function performGlobalSearch() {
         results.forEach(res => {
             totalBusca += res.isExpense ? -Math.abs(res.val) : Math.abs(res.val);
 
-            const catHtml = res.cat ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-tag"></i> ${res.cat}</span>` : '';
-            const dateHtml = res.date ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-calendar-alt"></i> ${res.date}</span>` : '';
-            const sign = res.isExpense ? '-' : '+';
+            const catHtml = res.cat ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-tag"></i> ${escapeHTML(res.cat)}</span>` : '';
+            const dateHtml = res.date ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-calendar-alt"></i> ${escapeHTML(res.date)}</span>` : '';
+            const sign = isPrivacyMode ? '' : res.isExpense ? '− ' : '+ ';
 
             const html = `
                 <div class="search-result-item">
                     <div style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                         <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-main); margin-bottom: 4px;">
-                            ${res.desc}
+                            ${escapeHTML(res.desc)}
                         </div>
                         <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-                            <span class="search-tag" style="background: rgba(255,255,255,0.05); color: var(--text-main);">${res.month}</span>
+                            <span class="search-tag" style="background: rgba(255,255,255,0.05); color: var(--text-main);">${escapeHTML(res.month)}</span>
                             <span class="search-tag" style="color: ${res.color}; border: 1px solid ${res.color};">${res.type}</span>
                             ${catHtml}
                             ${dateHtml}
                         </div>
                     </div>
-                    <div style="font-weight: bold; color: ${res.color}; font-size: 1.05rem; margin-left: 10px; white-space: nowrap;">
-                        ${sign} ${formatBRL(res.val)}
+                    <div style="font-weight: bold; color: ${isPrivacyMode ? 'var(--text-main)' : res.color}; font-size: 1.05rem; margin-left: 10px; white-space: nowrap;">
+                        ${sign}${formatBRL(res.val)}
                     </div>
                 </div>
             `;
             container.insertAdjacentHTML('beforeend', html);
         });
 
-        const colorTotal = totalBusca >= 0 ? 'var(--success)' : 'var(--danger)';
+        const colorTotal = isPrivacyMode ? 'var(--text-main)' : totalBusca >= 0 ? 'var(--success)' : 'var(--danger)';
         container.insertAdjacentHTML('beforeend', `
             <div style="margin-top: 10px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); text-align: right; font-size: 0.9rem; color: var(--text-muted);">
                 Saldo desta pesquisa: <span style="color: ${colorTotal}; font-size: 1.1rem; font-weight: bold; margin-left: 5px;">${formatBRL(totalBusca)}</span>
@@ -134,9 +143,7 @@ export function performGlobalSearch() {
     } catch (err) {
         container.innerHTML = `
             <div style="color: var(--danger); padding: 20px; text-align: center; border: 1px solid var(--danger); margin-top: 10px;">
-                <strong>ERRO DE EXECUÇÃO NA BUSCA:</strong><br>
-                ${err.message}<br>
-                <small>${err.stack}</small>
+                Não foi possível concluir a busca. Tente novamente.
             </div>
         `;
         console.error(err);
