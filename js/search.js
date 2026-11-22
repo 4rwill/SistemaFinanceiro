@@ -4,6 +4,7 @@ import { db, MONTHS } from './model.js';
 import { escapeHTML } from './view.js';
 import { formatBRL, isPrivacyMode } from './privacy.js';
 import { openDialog, closeDialog } from './modal.js';
+import { isExternalInvoicePayment } from './finance.js';
 
 export function openSearchModal() {
     const input = document.getElementById('global-search-input');
@@ -86,7 +87,12 @@ export function performGlobalSearch() {
                     const cat = removeAcentos((item.cat || '').toLowerCase());
                     if (desc.includes(query) || cat.includes(query)) {
                         const dateStr = item.date ? item.date.split('-').reverse().join('/') : '';
-                        results.push({ month: monthName, type: 'Variável', desc: item.desc, cat: item.cat, val: Number(item.val), color: 'var(--danger)', date: dateStr, isExpense: true });
+                        const external = isExternalInvoicePayment(item);
+                        results.push({
+                            month: monthName, type: external ? 'Pagamento externo' : 'Variável',
+                            desc: item.desc, cat: item.cat, val: Number(item.val), date: dateStr,
+                            color: external ? 'var(--text-muted)' : 'var(--danger)', isExpense: true, external,
+                        });
                     }
                 });
             });
@@ -107,11 +113,11 @@ export function performGlobalSearch() {
         let totalBusca = 0;
 
         results.forEach(res => {
-            totalBusca += res.isExpense ? -Math.abs(res.val) : Math.abs(res.val);
+            if (!res.external) totalBusca += res.isExpense ? -Math.abs(res.val) : Math.abs(res.val);
 
             const catHtml = res.cat ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-tag"></i> ${escapeHTML(res.cat)}</span>` : '';
             const dateHtml = res.date ? `<span style="font-size: 0.7rem; color: var(--text-muted); margin-left: 5px;"><i class="fas fa-calendar-alt"></i> ${escapeHTML(res.date)}</span>` : '';
-            const sign = isPrivacyMode ? '' : res.isExpense ? '− ' : '+ ';
+            const sign = isPrivacyMode || res.external ? '' : res.isExpense ? '− ' : '+ ';
 
             const html = `
                 <div class="search-result-item">

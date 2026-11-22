@@ -1,14 +1,17 @@
-import { annualSummary, monthlySummary } from './finance.js';
+import { annualSummary, isExternalInvoicePayment, monthlySummary } from './finance.js';
 import { dueDateInMonth, formatDueDate } from './due-dates.js';
 import { paymentAgenda } from './payment-agenda.js';
+import { loadExternalScript } from './external-script.js';
 import { db, MONTHS, getMonths, selectedYear, setSelectedYear } from './model.js';
 import { paginate, PAGE_SIZE } from './pagination.js';
 import { renderOnboarding } from './onboarding.js';
 import { formatBRL, formatPercent, isPrivacyMode, togglePrivacyPreference } from './privacy.js';
 import { renderInvoiceDetails as renderCards, resetInvoiceDetails } from './invoice-view.js';
+import { ensureViewTemplateLoaded } from './templates.js';
 
 export { renderCards };
 export { formatBRL, formatPercent, isPrivacyMode } from './privacy.js';
+export { ensureViewTemplateLoaded, isTemplateLoaded } from './templates.js';
 
 const transactionPages = new Map();
 function transactionPage(items, month, type, viewState, tbody) {
@@ -57,6 +60,21 @@ const DEFAULT_CATEGORIES = [
 
 // Mantém instâncias de gráficos por seção dentro da View
 const sectionCharts = { fixed: null, variable: null };
+const pendingCharts = new WeakSet();
+const chartScript = 'https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js';
+
+function canRenderChart(canvas, render) {
+  if (typeof Chart === 'function') return true;
+  if (pendingCharts.has(canvas)) return false;
+
+  pendingCharts.add(canvas);
+  loadExternalScript(chartScript).then(() => {
+    if (typeof Chart !== 'function') throw new Error('Chart.js indisponível.');
+    if (canvas.isConnected && canvas.closest('.view-section.active')) render();
+  }).catch(error => console.error('Não foi possível carregar os gráficos:', error))
+    .finally(() => pendingCharts.delete(canvas));
+  return false;
+}
 
 function destroySectionChart(type) {
   sectionCharts[type]?.destroy();
@@ -81,56 +99,6 @@ export function clearFinancialViews() {
     toast.classList.remove('show');
     toast.textContent = '';
   }
-}
-
-// Cache simples de templates já carregados
-const loadedTemplates = new Set();
-const pendingTemplates = new Map();
-
-export function loadTemplate(containerId, templatePath) {
-  if (pendingTemplates.has(containerId)) return pendingTemplates.get(containerId);
-  const request = fetchTemplate(containerId, templatePath)
-    .finally(() => pendingTemplates.delete(containerId));
-  pendingTemplates.set(containerId, request);
-  return request;
-}
-
-async function fetchTemplate(containerId, templatePath) {
-  const container = document.getElementById(containerId);
-  if (!container) throw new Error(`Container não encontrado: ${containerId}`);
-
-  const res = await fetch(templatePath, { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`Falha ao carregar template: ${templatePath}`);
-
-  const html = await res.text();
-  if (!html.trim()) throw new Error(`Template vazio: ${templatePath}`);
-  container.innerHTML = html;
-  loadedTemplates.add(containerId);
-}
-
-export function isTemplateLoaded(containerId) {
-  return loadedTemplates.has(containerId) && document.getElementById(containerId)?.innerHTML?.trim();
-}
-
-export async function ensureViewTemplateLoaded(viewId) {
-  const containerId = `view-${viewId}`;
-  if (isTemplateLoaded(containerId)) return;
-
-  const map = {
-    dashboard: 'templates/dashboard.html',
-    monthly: 'templates/monthly.html',
-    cards: 'templates/cards.html',
-    goals: 'templates/goals.html',
-  };
-
-  const templatePath = map[viewId];
-  if (!templatePath) throw new Error(`Template desconhecido para viewId=${viewId}`);
-  await loadTemplate(containerId, templatePath);
-}
-
-export async function ensureModalsLoaded() {
-  if (isTemplateLoaded('modal-root')) return;
-  await loadTemplate('modal-root', 'templates/modals.html');
 }
 
 export function escapeHTML(str) {
@@ -258,12 +226,6 @@ export async function setupUI({ viewState, updateCalculations } = {}) {
 }
 
 
-export async function ensureInitialTemplatesLoaded() {
-  await ensureModalsLoaded();
-  // carrega o template inicial (dashboard por padrão)
-  await ensureViewTemplateLoaded('dashboard');
-}
-
 function renderPaymentAgenda() {
   const list = document.getElementById('payment-agenda-list');
   if (!list?.querySelectorAll) return;
@@ -385,7 +347,7 @@ export function renderDashboard() {
   if (isPrivacyMode) return;
 
   const chartCanvas = document.getElementById('mainChart');
-  if (chartCanvas) {
+  if (chartCanvas && canRenderChart(chartCanvas, renderDashboard)) {
     const ctx = chartCanvas.getContext('2d');
     window.mainChartInst = new Chart(ctx, {
       type: 'bar',
@@ -584,7 +546,7 @@ export function renderTableRows(month, type, viewState = {}) {
       );
     }
 
-    const totalVarFiltered = displayList.reduce((sum, item) => sum + Number(item.val), 0);
+    const totalVarFiltered = displayList.reduce((sum, item) => sum + (isExternalInvoicePayment(item) ? 0 : Number(item.val)), 0);
     document.getElementById('total-variable').innerText = formatBRL(totalVarFiltered);
 
     displayList.sort((a, b) => {
@@ -605,11 +567,12 @@ export function renderTableRows(month, type, viewState = {}) {
 
     transactionPage(displayList,month,type,viewState,tbody).forEach((item) => {
       const dateDisplay = item.date ? new Date(item.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '-';
+      const source = isExternalInvoicePayment(item) ? '<small class="transaction-due">Pago por fora do app</small>' : '';
       const tr = document.createElement('tr');
       tr.id = `row-${item.id}`;
       tr.innerHTML = `
                 <td>${dateDisplay}</td>
-                <td>${escapeHTML(item.desc)}</td>
+                <td>${escapeHTML(item.desc)}${source}</td>
                 <td><span class="status-badge status-pending" style="background:rgba(251, 191, 36, 0.1); color:var(--primary)">${escapeHTML((item.cat || 'GERAL').toUpperCase().trim())}</span></td>
                 <td>${formatBRL(item.val)}</td>
                 <td>
@@ -653,10 +616,14 @@ export function updateCategoryChart(data) {
   window.catChartInst?.destroy();
   window.catChartInst = null;
   canvas.hidden = isPrivacyMode;
-  if (isPrivacyMode) return;
+  if (isPrivacyMode || !canRenderChart(canvas, () => {
+    const month = document.getElementById('month-select').value;
+    updateCategoryChart(getMonths()[month]);
+  })) return;
 
   const cats = {};
   data.variable.forEach((v) => {
+    if (isExternalInvoicePayment(v)) return;
     const c = v.cat || 'Outros';
     cats[c] = (cats[c] || 0) + Number(v.val);
   });
@@ -805,7 +772,7 @@ export function renderSectionChart(type) {
   canvas.hidden = isPrivacyMode;
   document.getElementById(`chart-privacy-${type}`).hidden = !isPrivacyMode;
   chartArea.classList.toggle('privacy-chart-hidden', isPrivacyMode);
-  if (isPrivacyMode || !chartArea.classList.contains('show')) return;
+  if (isPrivacyMode || !chartArea.classList.contains('show') || !canRenderChart(canvas, () => renderSectionChart(type))) return;
 
   const ctx = canvas.getContext('2d');
   const currentMonth = document.getElementById('month-select').value;
@@ -813,7 +780,7 @@ export function renderSectionChart(type) {
   const list = getMonths()[currentMonth][type] || [];
   const grouped = {};
   list.forEach((item) => {
-    if (!item.cat) return;
+    if (!item.cat || isExternalInvoicePayment(item)) return;
     const catUpper = item.cat.toUpperCase().trim();
     if (catUpper === 'RECEITA' || catUpper === 'SALÁRIO') return;
     const cat = catUpper || 'GERAL';

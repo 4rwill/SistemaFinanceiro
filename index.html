@@ -9,10 +9,10 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link
         href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+        rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="modulepreload" href="js/access.js">
+    <script type="module" src="js/firebase-bootstrap.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="access.css">
     <link rel="manifest" href="manifest.json">
@@ -190,7 +190,6 @@
 
     <!-- modals moved to templates/modals.html and injected into #modal-root -->
 
-    <script type="module" src="js/firebase-bootstrap.js"></script>
 
     <!-- search modal moved to templates/modals.html -->
 </body>

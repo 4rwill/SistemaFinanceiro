@@ -1,4 +1,4 @@
-import { cardInvoiceDetails } from './finance.js';
+import { cardInvoiceDetails, isExternalInvoicePayment } from './finance.js';
 import { db, MONTHS, selectedYear } from './model.js';
 import { cardInvoiceDueDate, formatDueDate } from './due-dates.js';
 import { formatBRL } from './privacy.js';
@@ -255,8 +255,11 @@ export function renderInvoiceDetails() {
     }
   };
 
-  const payments = details.paymentRows.map(({ item, year, month }) =>
-    paymentRow(item, year, month, item.invoicePayment ? 'Vinculado a esta fatura' : 'Registro legado identificado'));
+  const payments = details.paymentRows.map(({ item, year, month }) => {
+    let source = 'Registro legado identificado';
+    if (item.invoicePayment) source = isExternalInvoicePayment(item) ? 'Pago por fora do app' : 'Abatido do saldo do app';
+    return paymentRow(item, year, month, source);
+  });
   const currentPurchases = { key: 'current', title: 'Compras desta fatura', rows: purchaseRows(details.purchaseRows), empty: 'Nenhuma compra neste ciclo.' };
   const nextPurchases = { key: 'next', title: `Compras na próxima fatura · ${periodLabel(details.next.year, details.next.month)}`,
     rows: purchaseRows(details.next.purchases), empty: 'Nenhuma compra lançada para o próximo ciclo.',
@@ -288,8 +291,8 @@ export function renderInvoiceDetails() {
     <div id="invoice-panel-payments" role="tabpanel" tabindex="0" aria-labelledby="invoice-tab-payments">
       ${invoiceSection('Pagamentos desta fatura', payments, payments.length ? '' : 'Nenhum pagamento associado a este ciclo.')}
       ${details.unlinkedPayments.length ? invoiceSection('Pagamentos sem associação', details.unlinkedPayments.map(item =>
-        paymentRow(item, year, month, 'Cartão não identificado')),
-        'Há registros deste mês sem vínculo confiável. Eles permanecem como saídas de caixa. Confira os lançamentos antes de quitar a fatura.') : ''}
+        paymentRow(item, year, month, isExternalInvoicePayment(item) ? 'Pago por fora do app' : 'Saída de caixa')),
+        'Há registros deste mês sem vínculo confiável. Confira os lançamentos antes de quitar a fatura.') : ''}
     </div>
     <div id="invoice-panel-next" role="tabpanel" tabindex="0" aria-labelledby="invoice-tab-next">${purchaseSection(nextPurchases)}</div>
     <details class="invoice-section invoice-card-balance" ${cardPositionOpen ? 'open' : ''}>

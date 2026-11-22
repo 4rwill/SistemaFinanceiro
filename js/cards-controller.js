@@ -1,9 +1,9 @@
 // cards-controller.js — Lógica de Cartões de Crédito e Faturas
 
-import { db, selectedYear, MONTHS, ensureYearExists } from './model.js';
+import { db, selectedYear, MONTHS, ensureYearExists, getSessionRevision } from './model.js';
 import { saveChanges } from './save-controller.js';
 import { formatForInput, parseCurrency } from './view.js';
-import { formatBRL, isPrivacyMode, showEditPrivacyNotice } from './privacy.js';
+import { formatBRL, showEditPrivacyNotice } from './privacy.js';
 import { cardInvoiceBalance } from './finance.js';
 import { selectInvoiceCard } from './invoice-view.js';
 import { isCalendarDay } from './due-dates.js';
@@ -146,27 +146,82 @@ export function payInvoice(cardId) {
     return payInvoiceForPeriod(cardId, selectedYear, monthIndex);
 }
 
-export async function payInvoiceForPeriod(cardId, year, monthIndex) {
+export function payInvoiceForPeriod(cardId, year, monthIndex) {
     const card = db.cards.find(item => item.id === cardId);
     if (!card || !MONTHS[monthIndex]) return;
-    const amount = cardInvoiceBalance(db, card, year, monthIndex).total;
+    let amount = cardInvoiceBalance(db, card, year, monthIndex).total;
     if (amount <= 0) { alert('Esta fatura não tem saldo pendente.'); return; }
-    const question = isPrivacyMode ? 'Registrar o pagamento desta fatura?' : `Pagar fatura de ${formatBRL(amount)}?`;
-    if (confirm(question)) {
-        const date = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
-        // Preserva o lançamento no período da fatura, inclusive na virada de ano.
-        const result = await saveChanges(() => {
-            ensureYearExists(year);
-            db.years[year].months[MONTHS[monthIndex]].variable.push({
-                id: Date.now() + Math.random(),
-                desc: `Pagamento Fatura ${card.name}`,
-                val: amount, date,
-                cat: 'Cartão de Crédito',
-                method: 'debit',
-                invoicePayment: { cardId, year, month: monthIndex },
-            });
-        });
-        if (!result) return;
-        if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
-    }
+
+    const dialog = document.getElementById('invoice-payment-overlay');
+    if (dialog.classList.contains('open')) return;
+    const form = dialog.querySelector('form');
+    const options = form.querySelector('fieldset');
+    const cancel = form.querySelector('[type="button"]');
+    const submit = form.querySelector('[type="submit"]');
+    const fromBalance = document.getElementById('invoice-payment-from-balance');
+    const summary = document.getElementById('invoice-payment-summary');
+    const title = document.getElementById('invoice-payment-title');
+    const revision = getSessionRevision();
+    const setSaving = saving => {
+        options.disabled = cancel.disabled = submit.disabled = saving;
+        submit.textContent = saving ? 'Registrando…' : 'Registrar pagamento';
+    };
+    const showAmount = currentCard => {
+        summary.textContent = `${currentCard.name} · ${MONTHS[monthIndex].replace('marco', 'março')} de ${year} · ${formatBRL(amount)}`;
+    };
+    form.reset();
+    clearFormError(form);
+    setSaving(false);
+    showAmount(card);
+
+    const dismiss = () => { if (!submit.disabled) closeDialog(dialog); };
+    cancel.onclick = dismiss;
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (submit.disabled || revision !== getSessionRevision()) return;
+        clearFormError(form);
+        const currentCard = db.cards.find(item => item.id === cardId);
+        const currentAmount = currentCard ? cardInvoiceBalance(db, currentCard, year, monthIndex).total : 0;
+        if (currentAmount <= 0) {
+            showFormError(form, 'Esta fatura não tem saldo pendente.');
+            return;
+        }
+        if (currentAmount !== amount) {
+            amount = currentAmount;
+            showAmount(currentCard);
+            showFormError(form, 'O valor da fatura mudou. Confira antes de registrar.');
+            return;
+        }
+
+        const affectsBalance = fromBalance.checked;
+        setSaving(true);
+        title.focus({ preventScroll: true });
+        try {
+            const result = await saveChanges(() => {
+                ensureYearExists(year);
+                db.years[year].months[MONTHS[monthIndex]].variable.push({
+                    id: Date.now() + Math.random(),
+                    desc: `Pagamento Fatura ${currentCard.name}`,
+                    val: amount,
+                    date: `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`,
+                    cat: 'Cartão de Crédito',
+                    method: 'debit',
+                    invoicePayment: { cardId, year, month: monthIndex, ...(affectsBalance ? {} : { affectsBalance: false }) },
+                });
+            }, { onError: message => showFormError(form, message) });
+            if (!result || revision !== getSessionRevision()) return;
+            try { await window.refreshActiveViews?.(); }
+            finally {
+                if (revision === getSessionRevision()) closeDialog(dialog);
+            }
+        } finally {
+            if (revision === getSessionRevision()) {
+                setSaving(false);
+                if (dialog.classList.contains('open')) submit.focus({ preventScroll: true });
+            }
+        }
+    };
+    openDialog(dialog, title, dismiss, () =>
+        document.querySelector('.view-section.active :is(#invoice-title, #payment-agenda-toggle)') ||
+        document.getElementById('page-title'));
 }

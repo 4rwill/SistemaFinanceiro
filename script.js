@@ -1,4 +1,3 @@
-import { initializeAccess } from './js/access.js';
 // @ts-nocheck
 import {
     DB_KEY,
@@ -15,7 +14,6 @@ import {
     startAuthObserver,
     loginGoogle,
     logoutGoogle,
-    loadDataCloud,
     setModelHooks,
     getSessionRevision,
     onSessionChange,
@@ -28,7 +26,6 @@ window.toggleTransactionCategory = toggleTransactionCategory;
 
 import {
     setupUI,
-    ensureInitialTemplatesLoaded,
     ensureViewTemplateLoaded,
     renderDashboard,
     renderMonthly,
@@ -51,7 +48,6 @@ import {
 } from './js/view.js';
 import { loadPrivacyPreference } from './js/privacy.js';
 
-import { generatePDF } from './js/pdf-generator.js';
 import { openSearchModal, closeSearchModal, performGlobalSearch, clearSearch } from './js/search.js';
 import { openCardModal, closeCardModal, selectCardColor, saveCardForm, deleteCard, payInvoice, payInvoiceForPeriod } from './js/cards-controller.js';
 import { openGoalModal, closeGoalModal, selectIcon, saveGoalForm, deleteGoal } from './js/goals-controller.js';
@@ -74,46 +70,30 @@ onSessionChange(() => {
     Object.assign(viewState, { filter: 'all', filterFixed: 'all', sortCol: 'date', sortAsc: true });
 });
 
-// --- INICIALIZAÇÃO (LOGIN CHECK) ---
-// Substituímos o window.onload antigo por este que espera o Login
-async function startApplication() {
-    try {
-        await ensureInitialTemplatesLoaded();
-        initializeAccess({
-            openApp: async (user) => {
-                for (const prefix of ['sidebar', 'mobile']) {
-                    const info = document.getElementById(`${prefix}-user-info`);
-                    if (info) info.style.display = 'flex';
-                    const name = document.getElementById(`${prefix}-user-name`);
-                    const email = document.getElementById(`${prefix}-user-email`);
-                    if (name) name.textContent = user.displayName || 'Usuário';
-                    if (email) email.textContent = user.email || '';
-                }
-                const revision = getSessionRevision();
-                await loadDataCloud();
-                if (revision !== getSessionRevision()) return;
-                loadPrivacyPreference(`account:${user.uid}`);
-                startOnboarding(user.uid);
-                await setupUI({ viewState, updateCalculations });
-                populateYearSelector();
-            },
-            openDemo: async () => {
-                loadPrivacyPreference('demo');
-                await setupUI({ viewState, updateCalculations });
-                populateYearSelector();
-            }
-        });
-    } catch (error) {
-        console.error(error);
-        document.getElementById('startup-message').textContent = 'Falha ao iniciar. Confira a conexão e recarregue.';
-        const retry = document.getElementById('startup-retry');
-        retry.hidden = false;
-        retry.onclick = () => location.reload();
-        retry.focus();
+export async function openApp(user, revision) {
+    if (revision !== getSessionRevision()) return;
+
+    for (const prefix of ['sidebar', 'mobile']) {
+        const info = document.getElementById(`${prefix}-user-info`);
+        if (info) info.style.display = 'flex';
+        const name = document.getElementById(`${prefix}-user-name`);
+        const email = document.getElementById(`${prefix}-user-email`);
+        if (name) name.textContent = user.displayName || 'Usuário';
+        if (email) email.textContent = user.email || '';
     }
+    loadPrivacyPreference(`account:${user.uid}`);
+    startOnboarding(user.uid);
+    await setupUI({ viewState, updateCalculations });
+    if (revision === getSessionRevision()) populateYearSelector();
 }
-if (document.readyState === 'complete') startApplication();
-else window.addEventListener('load', startApplication, { once: true });
+
+export async function openDemo(revision) {
+    if (revision !== getSessionRevision()) return;
+
+    loadPrivacyPreference('demo');
+    await setupUI({ viewState, updateCalculations });
+    if (revision === getSessionRevision()) populateYearSelector();
+}
 
 // --- EXPORTS PARA O HTML ---
 window.loginGoogle = loginGoogle;
@@ -170,7 +150,18 @@ window.payInvoiceForPeriod = payInvoiceForPeriod;
 window.markFixedPaid = markFixedPaid;
 
 window.maskCurrency = maskCurrency;
-window.generatePDF = generatePDF;
+window.generatePDF = async () => {
+    const revision = getSessionRevision();
+    try {
+        const { generatePDF } = await import('./js/pdf-generator.js');
+        if (revision === getSessionRevision()) await generatePDF();
+    } catch (error) {
+        console.error('Erro ao carregar o gerador de PDF:', error);
+        if (revision === getSessionRevision()) {
+            alert('Não foi possível carregar o gerador de PDF. Recarregue a página e tente novamente.');
+        }
+    }
+};
 
 window.openSearchModal = openSearchModal;
 window.closeSearchModal = closeSearchModal;
