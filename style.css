@@ -697,7 +697,26 @@ select option {
     pointer-events: none;
     transform: translateY(-70%) rotate(45deg);
 }
-#trans-installment-options { margin-top: 10px; }
+.transaction-installment-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+    column-gap: 0;
+}
+.transaction-installment-fields:has(#trans-installment-quantity:not([inert])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
+    column-gap: 12px;
+}
+#trans-installment-quantity {
+    overflow: clip;
+    opacity: 1;
+}
+#trans-installment-quantity label { white-space: nowrap; }
+#trans-installment-quantity[inert] { opacity: 0; visibility: hidden; }
+#trans-modal-overlay #trans-installment-count:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+    .transaction-installment-fields { transition: grid-template-columns 200ms ease, column-gap 200ms ease; }
+    #trans-installment-quantity { transition: opacity 180ms ease, visibility 200ms; }
+}
 #trans-installment-preview { margin-top: 8px; padding: 0 10px 8px; border: var(--border); border-radius: 8px; }
 #trans-installment-preview summary, .invoice-installments summary { min-height: 44px; align-content: center; cursor: pointer; }
 #trans-installment-preview .kpi-help { margin: 0 0 8px; }

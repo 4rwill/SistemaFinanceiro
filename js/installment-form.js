@@ -41,6 +41,7 @@ export function updateInstallmentForm() {
   const enabled = Boolean(card && !originalPurchase?.invoicePayment);
   field.hidden = !enabled;
   const wants = enabled && wantsInstallments(card);
+  el('trans-installment-quantity').inert = !wants;
   el('trans-installment-options').hidden = !wants;
   const parts = wants ? readInstallments(card, parseCurrency(el('trans-val').value), el('trans-date').value) : null;
   const preview = el('trans-installment-preview');
