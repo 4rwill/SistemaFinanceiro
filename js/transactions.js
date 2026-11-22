@@ -64,7 +64,14 @@ export function openTransactionModal(type, id = null) {
 
 export function toggleTransactionCategory() {
     const button = document.getElementById('trans-category-toggle');
-    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+    const expanded = button.getAttribute('aria-expanded') !== 'true';
+    if (!expanded) button.focus({ preventScroll: true });
+    setTransactionCategoryExpanded(expanded);
+}
+
+function setTransactionCategoryExpanded(expanded) {
+    document.getElementById('trans-category-toggle').setAttribute('aria-expanded', String(expanded));
+    document.getElementById('trans-category-content').inert = !expanded;
 }
 
 function configureTransactionForm(type, id, preserveText = false) {
@@ -78,7 +85,7 @@ function configureTransactionForm(type, id, preserveText = false) {
         document.getElementById('trans-val').value = '';
     }
     document.getElementById('trans-cat').value = '';
-    document.getElementById('trans-category-toggle').setAttribute('aria-expanded', 'true');
+    setTransactionCategoryExpanded(true);
     document.getElementById('trans-paid').checked = false;
     const dueDayInput = document.getElementById('trans-due-day');
     dueDayInput.value = '';

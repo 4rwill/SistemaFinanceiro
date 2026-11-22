@@ -674,11 +674,29 @@ select option {
 #trans-fields { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 14px 20px 4px; }
 #trans-fields .form-group { margin-bottom: 12px; min-width: 0; }
 #trans-fields .field-error:empty { display: none; }
-#trans-kind { background: #ffffff08; border: 1px solid var(--action-border); border-radius: 8px; padding: 8px 12px; appearance: auto; text-transform: none; }
-#trans-kind option { background: #1e293b; color: var(--text-main); }
+#trans-kind { background: #ffffff08; border: 1px solid var(--action-border); border-radius: 8px; padding: 8px 12px; }
 #trans-fields .installment-input { border: 1px solid var(--action-border); border-radius: 8px; padding: 8px 10px; min-height: 44px; }
-#trans-card-kind, #trans-method { appearance: auto; text-transform: none; }
-#trans-card-kind option, #trans-method option { background: #1e293b; color: var(--text-main); }
+.transaction-select { position: relative; }
+#trans-fields .transaction-select select {
+    appearance: none;
+    padding-inline-end: 36px;
+    text-transform: none;
+}
+.transaction-select select option { background: #1e293b; color: var(--text-main); }
+.transaction-select::after,
+#trans-category-toggle::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 14px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    color: var(--text-muted);
+    pointer-events: none;
+    transform: translateY(-70%) rotate(45deg);
+}
 #trans-installment-options { margin-top: 10px; }
 #trans-installment-preview { margin-top: 8px; padding: 0 10px 8px; border: var(--border); border-radius: 8px; }
 #trans-installment-preview summary, .invoice-installments summary { min-height: 44px; align-content: center; cursor: pointer; }
@@ -709,8 +727,34 @@ select option {
 #trans-modal-overlay .transaction-form-actions > :first-child { margin-right: auto; }
 #trans-modal-overlay #trans-save-another { border-color: transparent; background: transparent; }
 #trans-modal-overlay #trans-save-another:hover { background: #ffffff0b; }
-.transaction-mobile-back,
-#trans-category-toggle { display: none; }
+.transaction-mobile-back { display: none; }
+#trans-category-toggle {
+    position: relative;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 36px 8px 10px;
+    border: 1px solid var(--action-border);
+    border-radius: 8px;
+    background: #ffffff08;
+    color: var(--text-main);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+#trans-category-toggle[aria-expanded="true"]::after {
+    transform: translateY(-30%) rotate(225deg);
+}
+#trans-category-content { display: grid; grid-template-rows: 0fr; }
+#trans-category-toggle[aria-expanded="true"] + #trans-category-content {
+    grid-template-rows: 1fr;
+    margin-block-start: 8px;
+}
+.transaction-category-inner { min-height: 0; overflow: clip; }
+#trans-modal-overlay #trans-cat:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+    #trans-category-content { transition: grid-template-rows 200ms ease, margin-block-start 200ms ease; }
+    #trans-category-toggle::after { transition: transform 200ms ease; }
+}
 
 @media (max-width: 768px) {
     #trans-modal-overlay .modal-box {
@@ -755,22 +799,6 @@ select option {
     }
     #trans-fields .input-clean[aria-invalid="true"] { border-color: var(--danger) !important; }
     #trans-fields .input-clean:focus-visible { outline-offset: 0; }
-    #trans-category-toggle {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        padding: 8px 10px;
-        border: 1px solid var(--action-border);
-        border-radius: 8px;
-        background: #ffffff08;
-        color: var(--text-main);
-        font: inherit;
-        cursor: pointer;
-    }
-    #trans-category-toggle[aria-expanded="false"] + #trans-category-content { display: none; }
-    #trans-category-toggle[aria-expanded="true"] i { rotate: 180deg; }
-    #trans-category-content { margin-top: 12px; }
     #trans-modal-overlay .transaction-form-actions {
         flex: 0 0 auto;
         flex-wrap: nowrap;
