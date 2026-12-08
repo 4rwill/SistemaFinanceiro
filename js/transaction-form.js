@@ -57,8 +57,8 @@ export function validateTransaction({ description, value, type, dueDay }) {
   if (!Number.isFinite(value) || value <= 0) errors.push(['trans-val', 'Informe um valor maior que zero.']);
   if (type === 'variable') {
     const date = document.getElementById('trans-date');
-    if (!isCalendarDate(date.value) || date.validity?.valid === false || date.value < date.min || date.value > date.max) {
-      errors.push(['trans-date', 'Escolha uma data válida dentro do mês selecionado.']);
+    if (!isCalendarDate(date.value) || date.value.startsWith('0000-') || date.validity?.valid === false) {
+      errors.push(['trans-date', 'Escolha uma data válida.']);
     }
   }
   if (type === 'fixed' && (document.getElementById('trans-due-day')?.validity?.badInput || (dueDay && !isCalendarDay(dueDay)))) {

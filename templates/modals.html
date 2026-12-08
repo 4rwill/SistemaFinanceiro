@@ -181,7 +181,7 @@
       </button>
       <div>
         <h3 id="trans-modal-title" tabindex="-1">Novo lançamento</h3>
-        <p id="trans-period"></p>
+        <p id="trans-period" aria-live="polite" aria-atomic="true"></p>
       </div>
     </div>
 
@@ -234,7 +234,7 @@
 
     <div class="form-group" id="field-date" style="display: none;">
       <label for="trans-date">Data</label>
-      <input type="date" id="trans-date" aria-describedby="trans-date-error" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
+      <input type="date" id="trans-date" min="0001-01-01" max="9999-12-31" aria-describedby="trans-date-error" class="input-clean" style="border-bottom: 1px solid #334155; padding: 10px 0;" />
       <p id="trans-date-error" class="field-error"></p>
     </div>
 

@@ -1,6 +1,8 @@
 // transactions.js — Lógica de Criação, Edição e Exclusão de Transações
 
-import { db, selectedYear, MONTHS, getMonths } from './model.js';
+import { db, selectedYear, MONTHS, getMonths, ensureYearExists } from './model.js';
+import { setActivePeriod } from './navigation.js';
+import { dueDateInMonth, isCalendarDate } from './due-dates.js';
 import { saveChanges } from './save-controller.js';
 import { requestDeletion } from './deletion-controller.js';
 import { openDialog, closeDialog } from './modal.js';
@@ -16,6 +18,7 @@ import {
 
 let currentTransId = null;
 let currentTransType = null;
+let transactionPeriod;
 let originalDesc = null;
 let typeTransition;
 
@@ -74,10 +77,25 @@ function setTransactionCategoryExpanded(expanded) {
     document.getElementById('trans-category-content').inert = !expanded;
 }
 
+function periodFromDate(date) {
+    const [year, month] = date.split('-').map(Number);
+    return { year, month: MONTHS[month - 1] };
+}
+
+function updateTransactionPeriod() {
+    const date = document.getElementById('trans-date').value;
+    const { month, year } = currentTransType === 'variable' && isCalendarDate(date) && !date.startsWith('0000-')
+        ? periodFromDate(date) : transactionPeriod;
+    const period = document.getElementById('trans-period');
+    const label = `Período: ${month === 'marco' ? 'março' : month} de ${year}`;
+    if (period.textContent !== label) period.textContent = label;
+}
+
 function configureTransactionForm(type, id, preserveText = false) {
     resetTransactionFeedback();
     showEditPrivacyNotice('trans-privacy-note', id !== null);
     const m = document.getElementById('month-select').value;
+    transactionPeriod = { year: selectedYear, month: m };
 
     document.getElementById('trans-id').value = '';
     if (!preserveText) {
@@ -94,24 +112,12 @@ function configureTransactionForm(type, id, preserveText = false) {
     document.querySelectorAll('.month-check input').forEach(cb => { cb.checked = false; });
 
     const dateInput = document.getElementById('trans-date');
-    const year = selectedYear;
     const monthIndex = MONTHS.indexOf(m);
-
-    const pad = (n) => n < 10 ? '0' + n : n;
-    const minDate = `${year}-${pad(monthIndex + 1)}-01`;
-    const lastDayObj = new Date(year, monthIndex + 1, 0);
-    const maxDate = `${year}-${pad(monthIndex + 1)}-${pad(lastDayObj.getDate())}`;
-
-    dateInput.min = minDate;
-    dateInput.max = maxDate;
-
     const now = new Date();
-    const hoje = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    if (hoje >= minDate && hoje <= maxDate) {
-        dateInput.value = hoje;
-    } else {
-        dateInput.value = minDate;
-    }
+    const currentPeriod = selectedYear === now.getFullYear() && monthIndex === now.getMonth();
+    dateInput.value = dueDateInMonth(selectedYear, monthIndex, currentPeriod ? now.getDate() : 1);
+    dateInput.oninput = updateTransactionPeriod;
+    dateInput.onchange = updateTransactionPeriod;
 
     document.getElementById('field-date').style.display = (type === 'variable') ? 'block' : 'none';
     document.getElementById('field-cat').style.display = (type === 'variable' || type === 'fixed') ? 'block' : 'none';
@@ -137,8 +143,6 @@ function configureTransactionForm(type, id, preserveText = false) {
     originalDesc = null;
     const typeSelect = document.getElementById('trans-kind');
     if (typeSelect) { typeSelect.value = type; typeSelect.disabled = id !== null; }
-    const period = document.getElementById('trans-period');
-    if (period) period.textContent = `Período: ${m === 'marco' ? 'março' : m} de ${year}`;
     const another = document.getElementById('trans-save-another');
     if (another) another.hidden = id !== null;
 
@@ -210,6 +214,7 @@ function configureTransactionForm(type, id, preserveText = false) {
             }
         }
     }
+    updateTransactionPeriod();
     configureInstallmentForm(type, type === 'variable' && id !== null ? getMonths()[m].variable.find(item => item.id === id) : null);
 }
 
@@ -266,7 +271,7 @@ export function changeTransactionType(type) {
 
 export async function saveTransactionForm(addAnother = false) {
     if (isTransactionSaving()) return;
-    const currentMonth = document.getElementById('month-select').value;
+    const { year: sourceYear, month: currentMonth } = transactionPeriod;
     const type = currentTransType;
     const desc = document.getElementById('trans-desc').value.trim();
     const val = parseCurrency(document.getElementById('trans-val').value);
@@ -277,8 +282,14 @@ export async function saveTransactionForm(addAnother = false) {
     const dueDay = document.getElementById('trans-due-day').value;
 
     if (!validateTransaction({ description: desc, value: val, type, dueDay })) return;
+    const destination = type === 'variable' ? periodFromDate(date) : transactionPeriod;
+    const source = db.years[sourceYear]?.months?.[currentMonth]?.variable;
     const existing = type === 'variable' && currentTransId !== null
-        ? getMonths()[currentMonth].variable.find(item => item.id === currentTransId) : null;
+        ? source?.find(item => item.id === currentTransId) : null;
+    if (type === 'variable' && currentTransId !== null && !existing) {
+        showTransactionFeedback('Este lançamento não está mais disponível para edição.', 'error');
+        return;
+    }
     const wasInstallmentPurchase = installmentSchedule(existing).length > 0;
     const card = type === 'variable' ? db.cards.find(item => item.id === method) : null;
     const installments = readInstallments(card, val, date);
@@ -355,29 +366,26 @@ export async function saveTransactionForm(addAnother = false) {
                 });
             }
             else if (type === 'variable') {
-                if (currentTransId) {
-                    const idx = getMonths()[currentMonth][type].findIndex(x => x.id === currentTransId);
-                    if (idx > -1) {
-                        getMonths()[currentMonth][type][idx].desc = desc;
-                        getMonths()[currentMonth][type][idx].val = val;
-                        getMonths()[currentMonth][type][idx].date = date;
-                        getMonths()[currentMonth][type][idx].cat = (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim();
-                        getMonths()[currentMonth][type][idx].method = method;
-                        if (installments) getMonths()[currentMonth][type][idx].installments = installments;
-                        else if (wasInstallmentPurchase) delete getMonths()[currentMonth][type][idx].installments;
-                    }
+                targetHighlightId ??= Date.now() + Math.random();
+                const item = {
+                    ...existing,
+                    id: targetHighlightId,
+                    desc,
+                    val,
+                    date,
+                    cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
+                    method,
+                };
+                if (installments) item.installments = installments;
+                else if (wasInstallmentPurchase) delete item.installments;
+
+                ensureYearExists(destination.year);
+                const target = db.years[destination.year].months[destination.month].variable;
+                if (existing && source === target) {
+                    source[source.indexOf(existing)] = item;
                 } else {
-                    targetHighlightId = Date.now() + Math.random();
-                    const newItem = {
-                        id: targetHighlightId,
-                        desc: desc,
-                        val: val,
-                        date,
-                        cat: (document.getElementById('trans-cat').value || 'GERAL').toUpperCase().trim(),
-                        method,
-                        ...(installments ? { installments } : {}),
-                    };
-                    getMonths()[currentMonth][type].push(newItem);
+                    if (existing) source.splice(source.indexOf(existing), 1);
+                    target.push(item);
                 }
             }
             else if (type === 'income') {
@@ -402,12 +410,15 @@ export async function saveTransactionForm(addAnother = false) {
         if (!finishTransactionSave(operation)) result = null;
     }
     if (!result) return;
+    if (destination.year !== sourceYear || destination.month !== currentMonth) {
+        setActivePeriod(destination.year, destination.month);
+    }
     if (addAnother && currentTransId === null) {
         if (typeof window.refreshActiveViews === 'function') window.refreshActiveViews();
         openTransactionModal(type);
         if (type === 'variable') {
-            const dateInput = document.getElementById('trans-date');
-            if (date >= dateInput.min && date <= dateInput.max) dateInput.value = date;
+            document.getElementById('trans-date').value = date;
+            updateTransactionPeriod();
             const paymentInput = document.getElementById('trans-method');
             paymentInput.value = method === 'debit' || db.cards.some(card => card.id === method) ? method : 'debit';
             updateInstallmentForm();

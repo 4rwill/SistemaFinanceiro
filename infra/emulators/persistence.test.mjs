@@ -158,7 +158,7 @@ const credit = { id: 'test-card', name: 'Cartão parcelado', closing: 20, limit:
 model.db.cards.push(credit);
 transactions.openTransactionModal('variable');
 element('trans-method').value = credit.id;
-const customDate = element('trans-date').min.replace(/01$/, '12');
+const customDate = element('trans-date').value.replace(/\d{2}$/, '12');
 element('trans-date').value = customDate;
 element('trans-desc').value = 'Compra de teste';
 element('trans-val').value = '50,00';
