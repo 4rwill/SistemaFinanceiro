@@ -2,7 +2,7 @@
 
 // --- CONFIGURAÇÃO E DADOS ---
 export const DB_KEY = 'SIP_FINANCE_V3';
-import { MONTHS, monthlySummary } from './finance.js';
+import { MONTHS, installmentYears, monthlySummary } from './finance.js';
 import { dueDateInMonth } from './due-dates.js';
 export { MONTHS };
 
@@ -122,14 +122,11 @@ export function getMonths() {
   return db.years[selectedYear].months;
 }
 
-// Retorna lista de anos disponíveis no db (ordenados)
-export function getAvailableYears() {
-  if (!db.years) return [currentYear];
-  const years = Object.keys(db.years).map(Number).sort((a, b) => a - b);
-  // Garante que o ano atual e o próximo estejam disponíveis
-  const thisYear = new Date().getFullYear();
-  if (!years.includes(thisYear)) years.push(thisYear);
-  return years.sort((a, b) => a - b);
+export function getAvailableYears(now = new Date()) {
+  const year = now.getFullYear();
+  const years = new Set([year, year + 1, ...Object.keys(db.years || {}).map(Number), ...installmentYears(db)]);
+  return [...years].filter(value => Number.isInteger(value) && value >= 1 && value <= 9999)
+    .sort((a, b) => a - b);
 }
 
 // Retorna o saldo histórico acumulado de todos os anos anteriores ao ano alvo

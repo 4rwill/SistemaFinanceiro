@@ -8,6 +8,9 @@ const element = id => {
 let chartConfig, destroyed = 0;
 globalThis.document = { getElementById: id => id === 'catChart' ? null : element(id), querySelectorAll: () => [] };
 element('mainChart').getContext = () => ({});
+const yearOptions = [];
+element('year-select').appendChild = option => yearOptions.push(Number(option.value));
+document.createElement = () => ({});
 globalThis.Chart = class { constructor(_ctx, config) { chartConfig = config; } destroy() { destroyed++; } };
 globalThis.localStorage = { getItem: () => 'false', setItem() {} };
 globalThis.window = { SIP_FIREBASE: {}, refreshActiveViews: () => view.renderDashboard() };
@@ -18,10 +21,10 @@ const { loadPrivacyPreference } = await import('../../js/privacy.js');
 const navigation = await import('../../js/navigation.js');
 loadPrivacyPreference('account:test');
 model.setSelectedYear(2026);
-model.db.cards = [{ id: 'card' }];
+model.db.cards = [{ id: 'card', closing: 20 }];
 model.getMonths().dezembro.income = [{ val: 1000 }];
 model.getMonths().dezembro.fixed = [{ val: 200, paid: true }, { val: 50 }];
-model.getMonths().dezembro.variable = [{ val: 80, method: 'card' }];
+model.getMonths().dezembro.variable = [{ val: 80, method: 'card', date: '2026-12-10' }, { val: 400, method: 'card', date: '2026-12-21' }];
 element('month-select').value = 'dezembro';
 view.renderDashboard(); navigation.updateCalculations();
 for (const [kpi, monthly] of [['total-balance','balance'], ['total-inc','inc'], ['total-exp','exp'], ['committed-balance','committed-balance']]) {
@@ -44,7 +47,7 @@ view.togglePrivacyMode();
 assert.equal(element('dashboard-chart-content').hidden, true);
 assert.equal(window.mainChartInst, null);
 assert.ok(destroyed > 0);
-for (const id of ['total-balance','total-inc','total-exp','committed-balance','previous-balance','fixed-pending','credit-outstanding']) {
+for (const id of ['total-balance','total-inc','total-exp','committed-balance','previous-balance','fixed-pending','invoices-pending']) {
   assert.equal(element('kpi-' + id).innerText, 'R$ •••••');
 }
 assert.match(chartConfig.options.plugins.tooltip.callbacks.label({dataset:{label:'Entradas'},raw:1000}), /•••••/);
@@ -52,6 +55,8 @@ for (const id of ['annual-income', 'annual-expenses', 'annual-result']) {
   assert.equal(element(id).innerText, 'R$ •••••');
 }
 assert.equal(element('annual-savings-rate').innerText, '•••%');
+navigation.populateYearSelector();
+assert.ok(yearOptions.includes(new Date().getFullYear() + 1), 'O painel oferece o próximo ano mesmo vazio');
 element('year-select').value = '2027';
 navigation.handleYearChange(); await new Promise(resolve => setImmediate(resolve));
 assert.equal(element('month-select').value, 'dezembro', 'Troca de ano preserva mês');

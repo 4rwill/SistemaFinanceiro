@@ -319,7 +319,7 @@ export function renderDashboard() {
   document.getElementById('annual-savings-rate').innerText = isPrivacyMode || rate !== null ? formatPercent(rate) : '—';
   document.getElementById('kpi-previous-balance').innerText = formatBRL(summary.previousBalance);
   document.getElementById('kpi-fixed-pending').innerText = formatBRL(summary.fixedPending);
-  document.getElementById('kpi-credit-outstanding').innerText = formatBRL(summary.creditOutstanding);
+  document.getElementById('kpi-invoices-pending').innerText = formatBRL(summary.invoicesPending);
   const totalInc = summary.income, totalExpPaid = summary.cashExpenses;
   const labels = MONTHS.map(month => month.slice(0, 3).toUpperCase());
   const dInc = annual.months.map(month => month.income);

@@ -13,14 +13,14 @@ Agora:
 - **Saldo anterior:** receitas menos saídas de todos os períodos anteriores, inclusive outros anos.
 - **Saldo calculado:** saldo anterior + receitas do mês − saídas do mês.
 - **Saldo de cartões:** compras acumuladas até o período menos pagamentos identificados, limitado a zero por cartão. Inclui compras após fechamento, que só entrarão na próxima fatura.
-- **Saldo previsto/comprometido:** saldo calculado − fixas pendentes do mês − saldo de cartões. Fixas pendentes de meses anteriores não são automaticamente transferidas; essa política preserva o comportamento mensal existente.
+- **Saldo previsto/comprometido:** saldo calculado − fixas pendentes do mês − faturas em aberto com vencimento no mês. Para cartões sem dia de vencimento cadastrado, vale o mês do ciclo.
 - **Taxa de economia anual:** (receitas incluídas − saídas incluídas) / receitas incluídas. Não inclui saldo transportado de outros anos; sem receitas, retorna zero.
 
 No painel, ano passado inclui os 12 meses; ano atual inclui até o mês atual; ano futuro não inclui movimentações daquele ano nos indicadores realizados. O gráfico anual continua mostrando os 12 meses cadastrados, usando as mesmas definições de receitas e saídas. As listas de lançamentos continuam exibindo todos os registros, inclusive compras e pagamentos; seus totais brutos não substituem os indicadores de caixa.
 
 ## Cartões e quitação
 
-A fatura reúne compras do mês anterior após o fechamento e compras do mês da fatura até o fechamento (inclusive). Janeiro consulta dezembro do ano anterior. Compras sem data não entram numa fatura específica, mas continuam como compromisso. O disponível do limite desconta o saldo acumulado do cartão, incluindo compras já lançadas para ciclos seguintes.
+A fatura reúne compras do mês anterior após o fechamento e compras do mês da fatura até o fechamento (inclusive). Janeiro consulta dezembro do ano anterior. Compras sem data continuam na dívida acumulada e ficam fora da previsão mensal até serem associadas a uma fatura. O disponível do limite desconta o saldo acumulado do cartão, incluindo compras já lançadas para ciclos seguintes.
 
 Novos pagamentos recebem `invoicePayment: { cardId, year, month }`, com mês de 0 a 11. A quitação recalcula o saldo pendente a partir dos dados atuais, não aceita cegamente o valor que veio do botão e não gera débito para fatura zerada. O pagamento pertence ao mês/ano selecionado; sua data é o primeiro dia daquele mês. Falha de persistência restaura os dados como nas demais operações.
 
@@ -40,12 +40,12 @@ O novo campo opcional é preservado pelo backup JSON e pelo `setDb()`. Dados ant
 
 - No formulário de gasto variável, selecione um cartão e **Parcelada**. Informe o total e a data da compra. O limite é de 2 a 36 parcelas inteiras, com pelo menos R$ 0,01 por parcela. O total é dividido em centavos e o resto é distribuído de um em um às primeiras parcelas.
 - Cada compra ocupa um registro na Gestão Mensal e no backup. O ID, a data e o total são os da compra original. O campo opcional `installments` guarda objetos `{ year, month, number, val }`, com mês de 0 a 11 e número começando em 1. O primeiro ciclo usa o fechamento vigente no cadastro e os seguintes são consecutivos. Uma mudança posterior no fechamento mantém os ciclos emitidos.
-- A dívida acumulada, o limite disponível e o saldo comprometido consideram o total no mês da compra. A agenda e as faturas consideram apenas a parcela do ciclo. Cada pagamento é registrado uma vez como saída de caixa e reduz a dívida total.
+- A dívida acumulada e o limite disponível consideram o total no mês da compra. A agenda, as faturas e o saldo comprometido consideram a parcela do mês de vencimento correspondente. Cada pagamento é registrado uma vez como saída de caixa e reduz a dívida total.
 - Edição e exclusão valem para a compra inteira. **Desfazer** restaura a compra com as mesmas parcelas. Se qualquer fatura do plano já recebeu pagamento associado, o app protege a compra contra edição e exclusão. Novos planos também evitam incluir parcelas em faturas já quitadas.
 
 ## Exemplo conferido
 
-Com R$ 500 anteriores, receita de R$ 1.000, fixa paga de R$ 200, fixa pendente de R$ 50 e débito de R$ 40: saldo calculado R$ 1.260. Com R$ 180 em compras de cartão, o previsto é R$ 1.030. Ao pagar R$ 160 de fatura, o caixa passa a R$ 1.100 e o cartão fica com R$ 20 pendentes; o previsto permanece R$ 1.030, sem descontar a compra novamente.
+Com R$ 500 anteriores, receita de R$ 1.000, fixa paga de R$ 200, fixa pendente de R$ 50 e débito de R$ 40: saldo calculado R$ 1.260. Com R$ 160 na fatura do mês e R$ 20 na próxima, o previsto é R$ 1.050. Ao pagar a fatura de R$ 160, o caixa passa a R$ 1.100 e o previsto permanece R$ 1.050.
 
 ## Validação
 

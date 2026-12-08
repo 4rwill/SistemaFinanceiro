@@ -1,4 +1,4 @@
-import { monthlySummary, installmentYears } from './finance.js';
+import { monthlySummary } from './finance.js';
 // navigation.js — Lógica de Navegação, Filtros, Exportação/Importação e UI Toggles
 
 import { db, setDb, selectedYear, MONTHS, getMonths, getAvailableYears, setSelectedYear } from './model.js';
@@ -69,11 +69,12 @@ export function populateYearSelector() {
     const select = document.getElementById('year-select');
     if (!select) return;
 
-    let years = getAvailableYears();
-    if (document.getElementById('view-cards')?.classList?.contains('active')) {
-        const planned = installmentYears(db);
-        if (selectedYear < 9999) planned.add(selectedYear + 1);
-        years = [...new Set([...years, ...planned])].sort((a, b) => a - b);
+    const years = getAvailableYears();
+    const followingYear = selectedYear + 1;
+    if (document.getElementById('view-cards')?.classList?.contains('active') &&
+        followingYear <= 9999 && !years.includes(followingYear)) {
+        years.push(followingYear);
+        years.sort((a, b) => a - b);
     }
     select.innerHTML = '';
 
@@ -91,14 +92,17 @@ export function handleYearChange() {
     const select = document.getElementById('year-select');
     if (!select) return;
 
-    const newYear = Number(select.value);
-    setSelectedYear(newYear);
-    if (document.getElementById('view-cards')?.classList?.contains('active')) populateYearSelector();
+    setActivePeriod(Number(select.value));
+    return refreshActiveViews();
+}
+
+export function setActivePeriod(year, month) {
+    setSelectedYear(year);
+    if (month) document.getElementById('month-select').value = month;
+    populateYearSelector();
 
     const yearBadgeLabel = document.getElementById('year-badge-label');
-    if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${newYear}`;
-
-    return refreshActiveViews();
+    if (yearBadgeLabel) yearBadgeLabel.textContent = `Visualizando ${year}`;
 }
 
 // --- IMPORTAR / EXPORTAR ---

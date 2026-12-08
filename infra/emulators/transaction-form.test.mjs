@@ -142,17 +142,61 @@ write = async () => {};
 await form.saveTransactionForm();
 assert.equal(model.getMonths()[month].income.length, 2);
 
-// Validação da data respeita o mês escolhido; abrir outro tipo limpa erros anteriores.
+// A data define o período do gasto, inclusive ao criar e mover um lançamento.
+const sourceYear = model.selectedYear;
+const dateInput = el('trans-date');
 form.openTransactionModal('variable');
-el('trans-desc').value = 'Despesa de teste'; el('trans-val').value = '10,00'; el('trans-date').value = '';
+el('trans-desc').value = 'Despesa de teste'; el('trans-val').value = '10,00'; dateInput.value = '';
 const beforeDate = writes;
 await form.saveTransactionForm();
 assert.equal(writes, beforeDate);
-assert.equal(document.activeElement, el('trans-date'));
-assert.equal(el('trans-date').getAttribute('aria-invalid'), 'true');
-el('trans-date').value = `${model.selectedYear}-02-01`;
+assert.equal(document.activeElement, dateInput);
+assert.equal(dateInput.getAttribute('aria-invalid'), 'true');
+dateInput.value = `${sourceYear}-02-30`;
 await form.saveTransactionForm();
 assert.equal(writes, beforeDate);
+dateInput.value = `${sourceYear}-02-01`;
+dateInput.oninput();
+assert.equal(el('trans-period').textContent, `Período: fevereiro de ${sourceYear}`);
+assert.equal(el('month-select').value, 'janeiro');
+await form.saveTransactionForm(true);
+assert.equal(writes, beforeDate + 1);
+assert.equal(el('month-select').value, 'fevereiro');
+assert.equal(dateInput.value, `${sourceYear}-02-01`);
+assert.equal(el('trans-period').textContent, `Período: fevereiro de ${sourceYear}`);
+assert.equal(model.getMonths().janeiro.variable.length, 0);
+const saved = model.getMonths().fevereiro.variable[0];
+assert.equal(saved.desc, 'Despesa de teste');
+
+const targetYear = sourceYear + 3;
+model.db.cards = [{ id: 'card', name: 'Teste', closing: 20 }];
+form.openTransactionModal('variable', saved.id);
+dateInput.value = `${targetYear}-12-22`;
+dateInput.onchange();
+el('trans-method').value = 'card';
+el('trans-card-kind').value = 'installments';
+el('trans-installment-count').value = '2';
+assert.equal(el('trans-period').textContent, `Período: dezembro de ${targetYear}`);
+
+write = async () => { throw Object.assign(Error('Rede indisponível'), { code: 'unavailable' }); };
+await form.saveTransactionForm();
+assert.equal(dateInput.value, `${targetYear}-12-22`);
+assert.equal(model.selectedYear, sourceYear);
+assert.equal(model.db.years[targetYear], undefined);
+assert.equal(model.getMonths().fevereiro.variable[0].id, saved.id);
+
+write = async () => {};
+await form.saveTransactionForm();
+assert.equal(model.selectedYear, targetYear);
+assert.equal(el('month-select').value, 'dezembro');
+assert.equal(el('year-select').value, targetYear);
+assert.equal(model.db.years[sourceYear].months.fevereiro.variable.length, 0);
+const [moved] = model.getMonths().dezembro.variable;
+assert.equal(moved.id, saved.id);
+assert.deepEqual(moved.installments.map(({ year, month, val }) => [year, month, val]), [[targetYear + 1, 0, 5], [targetYear + 1, 1, 5]]);
+
+model.setSelectedYear(sourceYear);
+el('month-select').value = month;
 form.openTransactionModal('income');
 assert.equal(el('trans-date-error').textContent, '');
 assert.equal(el('trans-feedback').textContent, '');
