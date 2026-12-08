@@ -97,7 +97,7 @@ export async function generatePDF() {
         doc.setFontSize(10);
         doc.setFont("helvetica", "italic");
         doc.setTextColor(100, 116, 139);
-        doc.text(`* Saldo Comprometido (Considerando fixas pendentes do mês e saldo de cartões): ${formatCurrency(totals.projectedBalance)}`, 14, currentY);
+        doc.text(`Saldo após contas do mês: ${formatCurrency(totals.projectedBalance)}`, 14, currentY);
 
         currentY += 15;
 

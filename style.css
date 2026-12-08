@@ -11,6 +11,7 @@
     --action-primary: var(--primary);
     --action-primary-hover: #fcd34d;
     --action-border: #46536a;
+    --field-focus: #94a3b8;
     --action-danger: #7c3542;
     /* Amber 400 (Gold) */
     --primary-glow: rgba(251, 191, 36, 0.2);
@@ -426,7 +427,7 @@ tr:hover td {
 }
 
 .input-clean:focus {
-    border-bottom-color: var(--primary);
+    border-bottom-color: var(--field-focus);
 }
 
 .input-clean.due-day-input {
@@ -435,7 +436,7 @@ tr:hover td {
 }
 
 .input-clean.due-day-input:focus {
-    border-bottom-color: var(--primary);
+    border-bottom-color: var(--field-focus);
 }
 
 .status-badge {
@@ -859,11 +860,11 @@ select option {
 }
 #field-months .month-check { position: relative; }
 #field-months .month-check input { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
-#field-months .month-check:focus-within, #field-months summary:focus-visible {
-    outline: 2px solid var(--primary);
+#field-months .month-check:has(input:focus-visible), #field-months summary:focus-visible {
+    outline: 1px solid var(--field-focus);
     outline-offset: 2px;
 }
-#field-months .month-check:focus-within { outline-offset: -2px; }
+#field-months .month-check:has(input:focus-visible) { outline-offset: -2px; }
 #field-months .recurrence-toggle-all {
     min-height: 32px;
     padding: 4px 2px;
@@ -1020,8 +1021,7 @@ select option {
 #trans-modal-overlay button { min-height: 44px; }
 #trans-modal-overlay button:disabled { cursor: wait; opacity: 0.65; }
 #trans-modal-overlay .input-clean:disabled { opacity: 0.7; }
-#trans-modal-overlay button:focus-visible,
-#trans-modal-overlay .input-clean:focus-visible {
+#trans-modal-overlay button:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 3px;
 }
@@ -2072,10 +2072,7 @@ td:first-child {
 
 /* Efeito ao clicar/focar */
 .select-styled:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2);
-    /* Brilho amarelo */
-    outline: none;
+    border-color: var(--field-focus);
 }
 
 /* --- ALINHAMENTO DO HEADER (SELETOR + BOTÃO PDF) --- */
@@ -2336,7 +2333,10 @@ button.drawer-item { color: var(--text-main); }
 .mobile-drawer { max-height: 100%; overflow-y: auto; }
 .mobile-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: var(--primary); }
 .mobile-drawer-heading h3 { margin: 0; }
-:is(button, select, input, summary, a[href]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:is(button, summary, a[href]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:is(input, select, textarea):focus-visible { outline: 1px solid var(--field-focus); outline-offset: 2px; }
+.select-wrapper > select:focus-visible { outline: none; }
+.select-wrapper:has(> select:focus-visible) { outline: 1px solid var(--field-focus); outline-offset: 2px; }
 .mobile-nav button:focus-visible { outline-offset: -3px; }
 
 .dialog-viewport { top: var(--dialog-top, 0px); height: var(--dialog-height, 100%); }
@@ -2367,7 +2367,7 @@ button.drawer-item { color: var(--text-main); }
 .dialog-form .transaction-form-actions { margin: 0; padding-top: 8px; }
 .dialog-form :is(.color-selector, .icon-selector) { flex-wrap: wrap; }
 .dialog-form :is(.color-opt, .icon-option, .color-picker-wrapper) { min-width: 44px; min-height: 44px; }
-.color-picker-wrapper:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.color-picker-wrapper:has(input:focus-visible) { outline: 1px solid var(--field-focus); outline-offset: 2px; }
 #search-modal-overlay button, #btn-privacy-toggle { min-width: 44px; min-height: 44px; }
 #btn-privacy-toggle {
     display: inline-flex; align-items: center; justify-content: center; padding: 0;

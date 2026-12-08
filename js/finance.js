@@ -1,5 +1,5 @@
 // Cálculos puros. Valores são somados em centavos e retornados em reais.
-import { dueDateInMonth, isCalendarDate } from './due-dates.js';
+import { cardInvoiceDueDate, dueDateInMonth, isCalendarDate } from './due-dates.js';
 import { cardClosingDay, installmentSchedule } from './installments.js';
 
 export const MONTHS = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -73,9 +73,18 @@ export function monthlySummary(data, year, index) {
   });
   const outstanding = [...credit.values()].reduce((n, value) => n + Math.max(0, value), 0);
   const totals = monthlyTotals(monthData(data, year, index));
+  const periodEnd = index < 0 ? null : dueDateInMonth(year, index, 31);
+  const invoicesPending = periodEnd ? (data.cards || []).reduce((total, card) => {
+    const dueDate = cardInvoiceDueDate(card, year, index);
+    const cycle = dueDate && dueDate > periodEnd ? index - 1 : index;
+    const cycleYear = cycle < 0 ? year - 1 : year;
+    const { total: pending } = cardInvoiceBalance(data, card, cycleYear, (cycle + MONTHS.length) % MONTHS.length);
+    return total + cents(pending);
+  }, 0) : 0;
   return { ...totals, previousBalance: previousBalance / 100, balance: balance / 100,
     creditOutstanding: outstanding / 100,
-    projectedBalance: (balance - cents(totals.fixedPending) - outstanding) / 100 };
+    invoicesPending: invoicesPending / 100,
+    projectedBalance: (balance - cents(totals.fixedPending) - invoicesPending) / 100 };
 }
 
 export function annualSummary(data, year, now = new Date()) {
